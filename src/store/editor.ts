@@ -6,12 +6,14 @@ import type { Units } from '../model/units';
 
 export type Selection =
   | { kind: 'wall'; id: string; side?: Side }
-  | { kind: 'point' | 'room' | 'opening' | 'item'; id: string };
+  | { kind: 'point' | 'room' | 'opening' | 'item' | 'note'; id: string };
 
 export type Tool =
   | { type: 'select' }
   | { type: 'wall' }
   | { type: 'room' }
+  | { type: 'measure' }
+  | { type: 'label' }
   | { type: 'trace'; mode: 'move' | 'scale' }
   | { type: 'opening'; style: string }
   | { type: 'item'; item: Item };
@@ -40,6 +42,8 @@ interface EditorStore {
   /** Time of day in the 3D view, in hours. */
   hour: number;
   units: Units;
+  /** Shows the length of every wall on the plan. */
+  lengths: boolean;
   tool: Tool;
   selection: Selection | null;
   /** First corner of the wall or room being drawn. */
@@ -56,6 +60,7 @@ interface EditorStore {
   setCutaway: (cutaway: boolean) => void;
   setExterior: (exterior: boolean) => void;
   setHour: (hour: number) => void;
+  setLengths: (lengths: boolean) => void;
   setUnits: (units: Units) => void;
   setTool: (tool: Tool) => void;
   select: (selection: Selection | null) => void;
@@ -73,6 +78,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   exterior: false,
   hour: 14,
   units: savedUnits(),
+  lengths: false,
   tool: { type: 'select' },
   selection: null,
   draft: null,
@@ -85,6 +91,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setCutaway: (cutaway) => set({ cutaway }),
   setExterior: (exterior) => set({ exterior, selection: null }),
   setHour: (hour) => set({ hour }),
+  setLengths: (lengths) => set({ lengths }),
   setUnits: (units) => {
     try {
       localStorage.setItem(UNITS, units);

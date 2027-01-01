@@ -1,6 +1,6 @@
 import { add, clamp, cross, distance, lerp, project, sub, unit } from './geometry';
 import { roomShapes, topology } from './topology';
-import type { Design, Finish, Opening, Point, Room, Side, Wall } from './types';
+import type { Design, Finish, Opening, Point, Room, Side, Wall, Note } from './types';
 
 export const DEFAULT_WALL = { height: 2.7, thickness: 0.15 };
 const WALL_FINISH: Finish = { material: 'paint', color: '#f2efe9' };
@@ -21,10 +21,11 @@ export function emptyDesign(name = 'Ground floor'): Design {
     openings: {},
     rooms: {},
     items: {},
+    notes: {},
   };
 }
 
-const TABLES = ['points', 'walls', 'openings', 'rooms', 'items'] as const;
+const TABLES = ['points', 'walls', 'openings', 'rooms', 'items', 'notes'] as const;
 
 /**
  * Runs `change` on a copy whose tables may be written to. Entries themselves
@@ -511,8 +512,25 @@ export function addOpening(design: Design, opening: Opening): Design {
   });
 }
 
-export function remove(design: Design, table: 'openings' | 'items', id: string): Design {
+export function remove(design: Design, table: 'openings' | 'items' | 'notes', id: string): Design {
   return edit(design, (draft) => {
     delete draft[table][id];
   });
+}
+
+export function setNote(design: Design, note: Note): Design {
+  return edit(design, (draft) => {
+    draft.notes[note.id] = note;
+  });
+}
+
+export function moveNote(design: Design, id: string, delta: Point): Design {
+  const note = design.notes[id];
+  if (!note) return design;
+  return setNote(
+    design,
+    note.kind === 'label'
+      ? { ...note, ...add(note, delta) }
+      : { ...note, a: add(note.a, delta), b: add(note.b, delta) },
+  );
 }

@@ -66,6 +66,19 @@ export const itemSchema = z.object({
   finishes: z.record(z.string().max(64), finishSchema),
 });
 
+export const noteSchema = z.discriminatedUnion('kind', [
+  z.object({ id, kind: z.literal('dimension'), a: pointSchema, b: pointSchema }),
+  z.object({
+    id,
+    kind: z.literal('label'),
+    x: metres,
+    y: metres,
+    text: z.string().max(200),
+    /** Height of the letters in metres. */
+    size: z.number().min(0.05).max(5),
+  }),
+]);
+
 /** A picture of an existing plan to draw over, from its top left corner. */
 export const traceSchema = z.object({
   src: z
@@ -87,6 +100,8 @@ export const designSchema = z.object({
   openings: z.record(id, openingSchema),
   rooms: z.record(id, roomSchema),
   items: z.record(id, itemSchema),
+  /** Dimensions and texts on the plan. */
+  notes: z.record(id, noteSchema).default({}),
   trace: traceSchema.optional(),
 });
 
@@ -112,6 +127,7 @@ export type Finish = z.infer<typeof finishSchema>;
 export type Point = z.infer<typeof pointSchema>;
 export type Wall = z.infer<typeof wallSchema>;
 export type Opening = z.infer<typeof openingSchema>;
+export type Note = z.infer<typeof noteSchema>;
 export type Trace = z.infer<typeof traceSchema>;
 export type Room = z.infer<typeof roomSchema>;
 export type Item = z.infer<typeof itemSchema>;

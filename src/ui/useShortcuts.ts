@@ -30,6 +30,8 @@ export function useShortcuts() {
       else if (key === 'v') setTool({ type: 'select' });
       else if (key === 'w') setTool({ type: 'wall' });
       else if (key === 'r') setTool({ type: 'room' });
+      else if (key === 'm') setTool({ type: 'measure' });
+      else if (key === 't') setTool({ type: 'label' });
       else if (key === '1') setView('plan');
       else if (key === '2') setView('split');
       else if (key === '3') setView('3d');

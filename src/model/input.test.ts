@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { addRectangle, emptyDesign } from './operations';
+import { emptyHome } from './home';
+import { addRectangle, emptyDesign, moveNote, setNote } from './operations';
+import { parseHome } from './parse';
 import { snapPoint, snapWallShift } from './snap';
 import { formatLength, parseLength } from './units';
 
@@ -62,4 +64,23 @@ describe('snapping', () => {
     expect(shift.x).toBeCloseTo(0);
     expect(shift.y).toBeCloseTo(-0.5);
   });
+});
+
+test('notes move, survive saving, and may be missing from older files', () => {
+  let floor = setNote(emptyDesign(), {
+    id: 'd',
+    kind: 'dimension',
+    a: { x: 0, y: 0 },
+    b: { x: 2, y: 0 },
+  });
+  floor = setNote(floor, { id: 't', kind: 'label', x: 1, y: 1, text: 'Hi', size: 0.2 });
+  floor = moveNote(moveNote(floor, 'd', { x: 1, y: 1 }), 't', { x: -1, y: 0 });
+  expect(floor.notes).toMatchObject({
+    d: { a: { x: 1, y: 1 }, b: { x: 3, y: 1 } },
+    t: { x: 0, y: 1 },
+  });
+  const home = { ...emptyHome(), floors: [floor] };
+  expect(parseHome(JSON.stringify(home)).floors[0]!.notes).toEqual(floor.notes);
+  const old = { ...floor, notes: undefined };
+  expect(parseHome(JSON.stringify({ ...home, floors: [old] })).floors[0]!.notes).toEqual({});
 });

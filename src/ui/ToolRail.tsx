@@ -5,7 +5,9 @@ import {
   Image as ImageIcon,
   MousePointer2,
   PenLine,
+  Ruler,
   Square,
+  Type,
 } from 'lucide-react';
 import { useEditor, type Tool } from '../store/editor';
 
@@ -13,6 +15,8 @@ const TOOLS = [
   { type: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
   { type: 'room', label: 'Room', key: 'R', icon: Square },
   { type: 'wall', label: 'Wall', key: 'W', icon: PenLine },
+  { type: 'measure', label: 'Measure', key: 'M', icon: Ruler },
+  { type: 'label', label: 'Text', key: 'T', icon: Type },
 ] as const;
 
 const PANELS = [

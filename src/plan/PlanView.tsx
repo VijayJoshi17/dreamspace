@@ -1,24 +1,16 @@
-import { Maximize, Minus, Plus } from 'lucide-react';
+import { Maximize, Minus, Plus, RulerDimensionLine } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { footprint } from '../catalog/placing';
 import { finishColor } from '../catalog/materials';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
-import {
-  add,
-  distance,
-  labelPoint,
-  leftOf,
-  lerp,
-  rotate,
-  scale,
-  sub,
-  unit,
-} from '../model/geometry';
+import { add, distance, labelPoint, rotate, scale, sub, unit } from '../model/geometry';
 import {
   addRectangle,
   addWalls,
   movePoints,
+  moveNote,
   moveWall,
+  newId,
   patch,
   updateOpening,
   wallLength,
@@ -28,10 +20,12 @@ import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology'
 import { moveTrace } from '../model/trace';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
-import { moveItem, placeGhost, placeGhostItem, previewItem } from '../store/actions';
+import { addNote, moveItem, placeGhost, placeGhostItem, previewItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor, type Selection } from '../store/editor';
+import { Dimension, ends } from './Dimension';
 import { PlanItem } from './PlanItem';
+import { PlanNote } from './PlanNote';
 import { PlanOpening } from './PlanOpening';
 import { PlanWalker } from './PlanWalker';
 import { useViewport } from './useViewport';
@@ -69,6 +63,8 @@ export function PlanView() {
     selection,
     draft,
     units,
+    lengths,
+    setLengths,
     line,
     ghost,
     ghostItem,
@@ -83,7 +79,7 @@ export function PlanView() {
   const active = useRef<ActiveGesture | null>(null);
   const touches = useRef(new Map<number, Point>());
 
-  const drawing = tool.type === 'wall' || tool.type === 'room';
+  const drawing = tool.type === 'wall' || tool.type === 'room' || tool.type === 'measure';
   const tolerance = SNAP_PIXELS / viewport.scale;
 
   // Show the whole home when a design is opened.
@@ -95,8 +91,18 @@ export function PlanView() {
   useEffect(() => setTyped(''), [draft, tool]);
   useEffect(() => setCursor(null), [tool]);
 
-  const snapTo = (p: Point) =>
-    snapPoint(design, p, { tolerance, from: tool.type === 'wall' ? draft : null });
+  const snapTo = (p: Point) => {
+    if (tool.type !== 'measure') {
+      return snapPoint(design, p, { tolerance, from: tool.type === 'wall' ? draft : null });
+    }
+    // Measures run between surfaces, not between the middles of walls.
+    const corners = [
+      ...Object.values(topology(design).outlines).flatMap((o) => Object.values(o) as Point[]),
+      ...Object.values(design.items).flatMap(footprint),
+    ];
+    const points = Object.fromEntries(corners.entries());
+    return snapPoint({ points, walls: {} }, p, { tolerance, from: draft });
+  };
 
   const findGhost = (p: Point) => {
     previewItem(p, tolerance);
@@ -108,6 +114,10 @@ export function PlanView() {
   const place = (snap: Snap) => {
     const { apply } = useDesign.getState();
     if (!draft) return setDraft(snap.point);
+    if (tool.type === 'measure') {
+      if (distance(draft, snap.point) < 0.01) return;
+      return addNote({ id: newId(), kind: 'dimension', a: draft, b: snap.point });
+    }
     if (tool.type === 'room') {
       const width = Math.abs(snap.point.x - draft.x);
       const height = Math.abs(snap.point.y - draft.y);
@@ -167,6 +177,8 @@ export function PlanView() {
       const snap = snapTo(from);
       setCursor(snap);
       place(snap);
+    } else if (tool.type === 'label') {
+      return addNote({ id: newId(), kind: 'label', ...from, text: 'Text', size: 0.25 });
     } else if (tool.type === 'trace') {
       if (tool.mode === 'move') gesture = { type: 'trace', from };
       else {
@@ -256,6 +268,8 @@ export function PlanView() {
       preview((d) => moveWall(d, id, snapWallShift(d, id, sub(p, from), tolerance)));
     } else if (target.kind === 'item') {
       preview((d) => moveItem(d, id, sub(p, from), tolerance));
+    } else if (target.kind === 'note') {
+      preview((d) => moveNote(d, id, sub(p, from)));
     } else if (target.kind === 'opening') {
       preview((d) => {
         const near = wallNear(d, p, Infinity);
@@ -298,6 +312,7 @@ export function PlanView() {
     selection?.kind === 'item' && tool.type === 'select' ? design.items[selection.id] : undefined;
   const labelled = Object.values(design.walls).filter(
     (w) =>
+      lengths ||
       isSelected('wall', w.id) ||
       isSelected('point', w.a) ||
       isSelected('point', w.b) ||
@@ -413,6 +428,17 @@ export function PlanView() {
           );
         })}
 
+        {Object.values(design.notes).map((note) => (
+          <PlanNote
+            key={note.id}
+            note={note}
+            selected={isSelected('note', note.id)}
+            zoom={zoom}
+            units={units}
+            toScreen={toScreen}
+          />
+        ))}
+
         {labelled.map((w) => (
           <Dimension
             key={w.id}
@@ -420,6 +446,7 @@ export function PlanView() {
             to={toScreen(design.points[w.b]!)}
             offset={(w.thickness / 2) * zoom + 14}
             text={formatLength(wallLength(design, w), units)}
+            quiet={lengths && !isSelected('wall', w.id)}
           />
         ))}
 
@@ -466,7 +493,7 @@ export function PlanView() {
               const [p, q] = [toScreen(from), toScreen(to)];
               return <line key={i} className="plan-guide" x1={p.x} y1={p.y} x2={q.x} y2={q.y} />;
             })}
-            {draft && tool.type === 'wall' && (
+            {draft && (tool.type === 'wall' || tool.type === 'measure') && (
               <>
                 <line {...ends(toScreen(draft), toScreen(cursor.point))} />
                 <Dimension
@@ -515,12 +542,19 @@ export function PlanView() {
         >
           <Maximize size={16} />
         </button>
+        <button
+          type="button"
+          aria-label="Show the length of every wall"
+          title="Show the length of every wall"
+          aria-pressed={lengths}
+          onClick={() => setLengths(!lengths)}
+        >
+          <RulerDimensionLine size={16} />
+        </button>
       </div>
     </div>
   );
 }
-
-const ends = (p: Point, q: Point) => ({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
 
 /** Corners of the wall or room in focus, plus the one under the pointer. */
 function cornersToShow(design: Design, selection: Selection | null, hovered: string | null) {
@@ -573,31 +607,6 @@ function Grid({
       <rect width="100%" height="100%" fill="url(#grid-0)" />
       <rect width="100%" height="100%" fill="url(#grid-1)" />
     </>
-  );
-}
-
-/** A length label beside a line, always reading left to right. */
-function Dimension({
-  from,
-  to,
-  offset,
-  text,
-}: {
-  from: Point;
-  to: Point;
-  offset: number;
-  text: string;
-}) {
-  if (distance(from, to) < 24) return null;
-  const d = unit(sub(to, from));
-  const middle = add(lerp(from, to, 0.5), scale(leftOf(d), offset));
-  let angle = (Math.atan2(d.y, d.x) * 180) / Math.PI;
-  if (angle > 90 || angle <= -90) angle += 180;
-  return (
-    <g className="plan-dimension" transform={`translate(${middle.x} ${middle.y}) rotate(${angle})`}>
-      <rect x={-text.length * 3.6 - 5} y={-9} width={text.length * 7.2 + 10} height={18} rx={4} />
-      <text>{text}</text>
-    </g>
   );
 }
 
