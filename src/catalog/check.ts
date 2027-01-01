@@ -134,7 +134,8 @@ const COFFEE_TABLES = new Set([
   'nesting-tables',
 ]);
 
-const nameOf = (item: Item) => (itemType(item.type)?.name ?? 'item').toLowerCase();
+const nameOf = (item: Item) =>
+  item.product?.name ?? (itemType(item.type)?.name ?? 'item').toLowerCase();
 
 /** A rectangle in the coordinates of something, whose front is towards positive `y`. */
 const localBox = (

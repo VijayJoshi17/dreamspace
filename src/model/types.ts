@@ -52,6 +52,20 @@ export const roomSchema = z.object({
   ceiling: finishSchema,
 });
 
+/** What a piece of furniture is in reality, as found in a shop or at home. */
+export const productSchema = z.object({
+  name: z.string().max(120).optional(),
+  /** Anyone can share a home, so nothing but web pages. */
+  link: z
+    .string()
+    .max(2000)
+    .regex(/^https?:\/\/[^\s]+$/i)
+    .optional(),
+  price: z.number().min(0).max(1e9).optional(),
+  /** Already there, so it costs nothing. */
+  owned: z.boolean().optional(),
+});
+
 export const itemSchema = z.object({
   id,
   type: z.string().max(64),
@@ -64,6 +78,7 @@ export const itemSchema = z.object({
   depth: size,
   height: size,
   finishes: z.record(z.string().max(64), finishSchema),
+  product: productSchema.optional(),
 });
 
 export const noteSchema = z.discriminatedUnion('kind', [
@@ -118,6 +133,7 @@ export const costsSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   /** By what they are for: one piece, or a square metre. */
   prices: z.record(z.string().max(200), z.number().min(0).max(1e9)),
+  budget: z.number().min(0).max(1e12).optional(),
 });
 
 export const homeSchema = z.object({
@@ -137,6 +153,7 @@ export type Opening = z.infer<typeof openingSchema>;
 export type Note = z.infer<typeof noteSchema>;
 export type Trace = z.infer<typeof traceSchema>;
 export type Room = z.infer<typeof roomSchema>;
+export type Product = z.infer<typeof productSchema>;
 export type Item = z.infer<typeof itemSchema>;
 /** One floor of a home: what the editor works on at a time. */
 export type Design = z.infer<typeof designSchema>;

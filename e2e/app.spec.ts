@@ -109,6 +109,31 @@ test('see the home in 3D and walk through it', async ({ page }) => {
   await expect(page.locator('.walk-pad')).toHaveCount(0);
 });
 
+test('a real product has its own price, link and budget', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Studio/ }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const box = (await page.locator('.plan-item[data-id]').first().boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByRole('button', { name: 'Real product' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Malm');
+  await page.getByLabel('Link').fill('example.com/malm');
+  await page.getByLabel(/^Price/).fill('1,299.50');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: 'Open the shop page' })).toHaveAttribute(
+    'href',
+    'https://example.com/malm',
+  );
+
+  await page.getByRole('button', { name: 'List' }).click();
+  await expect(page.getByRole('link', { name: /Malm/ })).toBeVisible();
+  await page.getByLabel('Budget', { exact: true }).fill('1000');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/299\.50 over budget/)).toBeVisible();
+  await page.getByLabel('I already have Malm').check();
+  await expect(page.getByText(/1,000\.00 left/)).toBeVisible();
+});
+
 test('the layout check finds a blocked door and solves it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Empty plan/ }).click();

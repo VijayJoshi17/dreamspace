@@ -1,7 +1,8 @@
 import { distance } from '../model/geometry';
+import { edit } from '../model/operations';
 import { roofArea } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
-import type { Finish, Home } from '../model/types';
+import type { Finish, Home, Item, Product } from '../model/types';
 import { itemType } from './furniture';
 import { finishColor, materialOf } from './materials';
 import { openingPreset } from './openings';
@@ -24,6 +25,59 @@ export interface Line {
   color?: string;
   quantity: number;
   unit: 'piece' | 'm²';
+  /** The pieces of furniture on this line. */
+  items?: string[];
+  /** Set when these are a certain product rather than any of their kind. */
+  product?: Product;
+}
+
+/** What a line costs per unit, if that is known. */
+export const unitPrice = (line: Line, prices: Record<string, number>): number | undefined =>
+  line.product?.price ?? (line.product?.name ? undefined : prices[line.priceKey]);
+
+/** What is still to be spent on a line. */
+export const lineCost = (line: Line, prices: Record<string, number>): number =>
+  line.product?.owned ? 0 : line.quantity * (unitPrice(line, prices) ?? 0);
+
+/** Square metres that a litre of wall paint covers once. */
+const COVERAGE = 10;
+const COATS = 2;
+/** What is lost to cuts and breakage. */
+const WASTE = 0.1;
+
+/** How much of a surface to buy: litres of paint, or square metres with some to spare. */
+export function toBuy(line: Line): { amount: number; unit: 'l' | 'm²' } | null {
+  if (line.unit !== 'm²') return null;
+  return line.priceKey.endsWith('/paint')
+    ? { amount: Math.ceil((line.quantity * COATS) / COVERAGE), unit: 'l' }
+    : { amount: Math.ceil(line.quantity * (1 + WASTE)), unit: 'm²' };
+}
+
+/** Changes what the pieces on a line are in reality, on all floors. */
+export function setProduct(home: Home, ids: string[], change: Partial<Product>): Home {
+  const all = new Set(ids);
+  return {
+    ...home,
+    floors: home.floors.map((floor) =>
+      Object.keys(floor.items).some((id) => all.has(id))
+        ? edit(floor, (draft) => {
+            for (const id of all) {
+              const item = draft.items[id];
+              if (item) draft.items[id] = withProduct(item, change);
+            }
+          })
+        : floor,
+    ),
+  };
+}
+
+/** An item with its product changed. Nothing is kept of what is empty. */
+export function withProduct(item: Item, change: Partial<Product>): Item {
+  const { product, ...rest } = item;
+  const known = Object.entries({ ...product, ...change }).filter(
+    ([, v]) => v !== undefined && v !== '' && v !== false,
+  );
+  return known.length ? { ...rest, product: Object.fromEntries(known) } : rest;
 }
 
 /** Everything needed to make a home, from all its floors. */
@@ -46,8 +100,14 @@ export function quantities(home: Home): Line[] {
     for (const item of Object.values(floor.items)) {
       const type = itemType(item.type);
       if (!type) continue;
+      const { product } = item;
       const priceKey = `Furniture/${type.id}`;
-      count(priceKey, { priceKey, group: 'Furniture', name: type.name, unit: 'piece' }, 1);
+      const key = product
+        ? JSON.stringify([type.id, product.name, product.link, product.price, product.owned])
+        : priceKey;
+      const name = product?.name ?? type.name;
+      count(key, { priceKey, group: 'Furniture', name, unit: 'piece', items: [], product }, 1);
+      lines.get(key)!.items!.push(item.id);
     }
     for (const o of Object.values(floor.openings)) {
       // An open passage is not something to buy.
@@ -88,7 +148,8 @@ export function quantities(home: Home): Line[] {
 /** A spreadsheet file that common programs open with the right characters. */
 export function toCsv(lines: Line[], prices: Record<string, number>, currency: string): string {
   const cell = (value: string | number) => {
-    const text = String(value);
+    // A spreadsheet would run what starts like this as a formula.
+    const text = typeof value === 'string' ? value.replace(/^[=+\-@\t]/, "'$&") : String(value);
     return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
   const rows = [
@@ -98,11 +159,14 @@ export function toCsv(lines: Line[], prices: Record<string, number>, currency: s
       'Colour',
       'Quantity',
       'Unit',
+      'To buy',
       `Unit price (${currency})`,
       `Total (${currency})`,
+      'Link',
     ],
     ...lines.map((l) => {
-      const price = prices[l.priceKey];
+      const price = unitPrice(l, prices);
+      const buy = toBuy(l);
       const quantity = Math.round(l.quantity * 100) / 100;
       return [
         l.group,
@@ -110,8 +174,10 @@ export function toCsv(lines: Line[], prices: Record<string, number>, currency: s
         l.color ?? '',
         quantity,
         l.unit,
+        l.product?.owned ? 'already owned' : buy ? `${buy.amount} ${buy.unit}` : quantity,
         price ?? '',
-        price === undefined ? '' : (l.quantity * price).toFixed(2),
+        price === undefined ? '' : lineCost(l, prices).toFixed(2),
+        l.product?.link ?? '',
       ];
     }),
   ];
