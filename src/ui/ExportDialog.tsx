@@ -2,6 +2,7 @@ import {
   Box,
   FileDown,
   Image as ImageIcon,
+  Link,
   PenTool,
   Printer,
   Rotate3d,
@@ -11,6 +12,7 @@ import {
 import { useState } from 'react';
 import type { RootState } from '@react-three/fiber';
 import { planPicture, planSvg, printPlans } from '../plan/exportPlan';
+import { toShareHash } from '../model/share';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { enterHome, leaveHome, useWalk } from '../store/walk';
@@ -21,7 +23,8 @@ interface Option {
   name: string;
   detail: string;
   icon: LucideIcon;
-  run: () => void | Promise<void>;
+  /** May return something to tell the user. */
+  run: () => void | Promise<void | string>;
 }
 
 const now = () => {
@@ -43,6 +46,21 @@ const OPTIONS: Option[] = [
     run: () => {
       const { home } = now();
       download(JSON.stringify(home), home.name, '.dreamspace.json');
+    },
+  },
+  {
+    name: 'Link to share',
+    detail: 'Whoever opens it gets a copy of this home',
+    icon: Link,
+    run: async () => {
+      const link = new URL(window.location.href);
+      link.hash = await toShareHash(now().home);
+      try {
+        await navigator.clipboard.writeText(link.href);
+      } catch {
+        throw new Error('The link could not be copied. Allow access to the clipboard and retry.');
+      }
+      return 'The link was copied. It contains the home itself, without traced pictures.';
     },
   },
   {
@@ -125,7 +143,7 @@ export function ExportDialog() {
   const open = useEditor((s) => s.dialog === 'export');
   const setDialog = useEditor((s) => s.setDialog);
   return (
-    <Dialog open={open} title="Save and export" onClose={() => setDialog(null)}>
+    <Dialog open={open} title="Share and export" onClose={() => setDialog(null)}>
       <Options />
     </Dialog>
   );
@@ -135,12 +153,15 @@ function Options() {
   const empty = useDesign((s) => s.home.floors.every((f) => Object.keys(f.walls).length === 0));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   const start = async ({ name, run }: Option) => {
+    if (busy) return;
     setBusy(name);
     setError(null);
+    setDone(null);
     try {
-      await run();
+      setDone((await run()) ?? null);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -156,7 +177,9 @@ function Options() {
             <li key={name}>
               <button
                 type="button"
-                disabled={busy !== null || (empty && i > 0)}
+                disabled={empty && i > 0}
+                // Disabling it for real would take the focus out of the window.
+                aria-disabled={busy !== null}
                 aria-busy={busy === name}
                 onClick={() => start(option)}
               >
@@ -168,6 +191,9 @@ function Options() {
           );
         })}
       </ul>
+      <p role="status" className="done">
+        {done}
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}

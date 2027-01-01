@@ -1336,6 +1336,10 @@ dialog h3 {
   text-align: left;
 }
 
+.options button[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
 .options button:hover:not(:disabled) {
   border-color: var(--ink);
 }
@@ -1352,6 +1356,11 @@ dialog h3 {
 .options small {
   color: var(--muted);
   font-size: 12.5px;
+}
+
+.done {
+  margin-top: 10px;
+  font-weight: 600;
 }
 
 .print-pages {
