@@ -15,14 +15,23 @@ import {
   updateOpening,
   wallLength,
 } from '../model/operations';
+import { moveRoom, snapRoomShift } from '../model/moveRoom';
 import { snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import { moveTrace } from '../model/trace';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
-import { addNote, moveItem, placeGhost, placeGhostItem, previewItem } from '../store/actions';
+import {
+  addNote,
+  dragItem,
+  grabItem,
+  toggleItem,
+  placeGhost,
+  placeGhostItem,
+  previewItem,
+} from '../store/actions';
 import { useDesign } from '../store/design';
-import { useEditor, type Selection } from '../store/editor';
+import { selectedItems, useEditor, type Selection } from '../store/editor';
 import { Dimension, ends } from './Dimension';
 import { PlanItem } from './PlanItem';
 import { PlanNote } from './PlanNote';
@@ -37,11 +46,15 @@ const DRAG_PIXELS = 4;
 
 const path = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L')}Z`;
 
+/** Something on the plan that can be picked up. */
+type Target = Extract<Selection, { id: string }>;
+
 type Gesture =
   | { type: 'pan'; select: boolean }
-  | { type: 'drag'; target: Selection; from: Point }
+  | { type: 'drag'; target: Target; from: Point }
   | { type: 'turn'; id: string }
   | { type: 'draw' }
+  | { type: 'frame'; from: Point }
   | { type: 'trace'; from: Point };
 
 interface ActiveGesture {
@@ -69,6 +82,7 @@ export function PlanView() {
     ghost,
     ghostItem,
     select,
+    selectItems,
     setDraft,
     setGhost,
     setGhostItem,
@@ -76,9 +90,14 @@ export function PlanView() {
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [typed, setTyped] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
+  const [frame, setFrame] = useState<[Point, Point] | null>(null);
   const active = useRef<ActiveGesture | null>(null);
   const touches = useRef(new Map<number, Point>());
 
+  const isSelected = (kind: string, id: string) =>
+    kind === 'item'
+      ? selectedItems(selection).includes(id)
+      : selection !== null && selection.kind === kind && 'id' in selection && selection.id === id;
   const drawing = tool.type === 'wall' || tool.type === 'room' || tool.type === 'measure';
   const tolerance = SNAP_PIXELS / viewport.scale;
 
@@ -196,14 +215,18 @@ export function PlanView() {
     } else {
       const handle = (e.target as Element).closest<SVGElement>('[data-turn]');
       const hit = (e.target as Element).closest<SVGElement>('[data-kind]');
-      const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Selection);
+      const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Target);
+      if (target?.kind === 'item' && e.shiftKey) return toggleItem(target.id);
       if (handle) gesture = { type: 'turn', id: handle.dataset.turn! };
+      else if (e.shiftKey && (!target || target.kind === 'room')) gesture = { type: 'frame', from };
       else
         gesture =
-          target && target.kind !== 'room'
+          // Only a room that is already selected moves, as rooms cover most of the plan.
+          target && (target.kind !== 'room' || isSelected('room', target.id))
             ? { type: 'drag', target, from }
             : { type: 'pan', select: true };
-      if (gesture.type === 'drag') select(target);
+      if (gesture.type === 'drag' && target?.kind === 'item') grabItem(target.id);
+      else if (gesture.type === 'drag') select(target);
     }
     active.current = {
       gesture,
@@ -248,6 +271,8 @@ export function PlanView() {
         const angle = Math.atan2(p.y - item.y, p.x - item.x) - Math.PI / 2;
         return patch(d, 'items', id, { rotation: Math.round(angle / step) * step });
       });
+    } else if (a.gesture.type === 'frame') {
+      setFrame([a.gesture.from, p]);
     } else if (a.gesture.type === 'trace') {
       const delta = sub(p, a.gesture.from);
       useDesign.getState().preview((d) => moveTrace(d, delta));
@@ -267,7 +292,9 @@ export function PlanView() {
     } else if (target.kind === 'wall') {
       preview((d) => moveWall(d, id, snapWallShift(d, id, sub(p, from), tolerance)));
     } else if (target.kind === 'item') {
-      preview((d) => moveItem(d, id, sub(p, from), tolerance));
+      preview((d) => dragItem(d, id, sub(p, from), tolerance));
+    } else if (target.kind === 'room') {
+      preview((d) => moveRoom(d, id, snapRoomShift(d, id, sub(p, from), tolerance)));
     } else if (target.kind === 'note') {
       preview((d) => moveNote(d, id, sub(p, from)));
     } else if (target.kind === 'opening') {
@@ -283,8 +310,21 @@ export function PlanView() {
     const a = active.current;
     if (!a || a.pointer !== e.pointerId) return;
     active.current = null;
+    setFrame(null);
     if (e.type === 'pointercancel') return useDesign.getState().cancel();
 
+    if (a.gesture.type === 'frame' && a.moved) {
+      const { from } = a.gesture;
+      const to = toPlan(e.clientX, e.clientY);
+      const between = (v: number, p: number, q: number) => v > Math.min(p, q) && v < Math.max(p, q);
+      const framed = Object.values(design.items).filter(
+        (i) => between(i.x, from.x, to.x) && between(i.y, from.y, to.y),
+      );
+      selectItems([...new Set([...selectedItems(selection), ...framed.map((i) => i.id)])]);
+    } else if (a.gesture.type === 'drag' && !a.moved && a.gesture.target.kind === 'item') {
+      // A click on one of a group picks just that one.
+      select(a.gesture.target);
+    }
     if (['drag', 'turn', 'trace'].includes(a.gesture.type)) useDesign.getState().commit();
     else if (a.gesture.type === 'draw' && a.moved) {
       // Press, drag and release draws in one go.
@@ -304,7 +344,6 @@ export function PlanView() {
 
   const { x, y, scale: zoom } = viewport;
   const transform = `translate(${size.width / 2} ${size.height / 2}) scale(${zoom}) translate(${-x} ${-y})`;
-  const isSelected = (kind: string, id: string) => selection?.kind === kind && selection.id === id;
   const rooms = roomShapes(design);
   const { faces, sides } = topology(design);
 
@@ -472,6 +511,12 @@ export function PlanView() {
           />
         )}
 
+        {frame && (
+          <g className="plan-draft">
+            <rect {...rectangle(toScreen(frame[0]), toScreen(frame[1]))} />
+          </g>
+        )}
+
         {selectedItem && (
           <TurnHandle
             id={selectedItem.id}
@@ -555,6 +600,13 @@ export function PlanView() {
     </div>
   );
 }
+
+const rectangle = (p: Point, q: Point) => ({
+  x: Math.min(p.x, q.x),
+  y: Math.min(p.y, q.y),
+  width: Math.abs(p.x - q.x),
+  height: Math.abs(p.y - q.y),
+});
 
 /** Corners of the wall or room in focus, plus the one under the pointer. */
 function cornersToShow(design: Design, selection: Selection | null, hovered: string | null) {

@@ -60,6 +60,8 @@ export function Inspector() {
       );
     case 'note':
       return <NoteInspector key={selection.id} id={selection.id} />;
+    case 'items':
+      return <GroupInspector count={selection.ids.length} />;
     case 'item':
       return <ItemInspector id={selection.id} />;
   }
@@ -263,6 +265,7 @@ function RoomInspector({ id }: { id: string }) {
         <dt>Floor area</dt>
         <dd>{face && formatArea(floorArea(design, face), units)}</dd>
       </dl>
+      <p className="hint">Drag the room on the plan to move it with everything in it.</p>
       <Tabs
         label="Surface to decorate"
         tabs={{
@@ -453,35 +456,7 @@ function ItemInspector({ id }: { id: string }) {
         max={12}
         onChange={(elevation) => change({ elevation })}
       />
-      <div className="button-row">
-        <button
-          type="button"
-          className="button"
-          title="Rotate left (Q)"
-          aria-label="Rotate left"
-          onClick={() => turnItem(-Math.PI / 4)}
-        >
-          <RotateCcw size={16} />
-        </button>
-        <button
-          type="button"
-          className="button"
-          title="Rotate right (E)"
-          aria-label="Rotate right"
-          onClick={() => turnItem(Math.PI / 4)}
-        >
-          <RotateCw size={16} />
-        </button>
-        <button
-          type="button"
-          className="button"
-          title="Duplicate (Ctrl+D)"
-          aria-label="Duplicate"
-          onClick={duplicateSelection}
-        >
-          <Copy size={16} />
-        </button>
-      </div>
+      <ArrangeButtons />
       {type && (
         <Tabs
           key={item.type}
@@ -504,6 +479,49 @@ function ItemInspector({ id }: { id: string }) {
         />
       )}
     </Panel>
+  );
+}
+
+function GroupInspector({ count }: { count: number }) {
+  return (
+    <Panel title={`${count} items`} removable>
+      <p className="hint">Drag any of them to move them together.</p>
+      <ArrangeButtons />
+    </Panel>
+  );
+}
+
+function ArrangeButtons() {
+  return (
+    <div className="button-row">
+      <button
+        type="button"
+        className="button"
+        title="Rotate left (Q)"
+        aria-label="Rotate left"
+        onClick={() => turnItem(-Math.PI / 4)}
+      >
+        <RotateCcw size={16} />
+      </button>
+      <button
+        type="button"
+        className="button"
+        title="Rotate right (E)"
+        aria-label="Rotate right"
+        onClick={() => turnItem(Math.PI / 4)}
+      >
+        <RotateCw size={16} />
+      </button>
+      <button
+        type="button"
+        className="button"
+        title="Duplicate (Ctrl+D)"
+        aria-label="Duplicate"
+        onClick={duplicateSelection}
+      >
+        <Copy size={16} />
+      </button>
+    </div>
   );
 }
 

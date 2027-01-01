@@ -5,8 +5,8 @@ import { itemType, type ItemType } from '../catalog/furniture';
 import { materialOf } from '../catalog/materials';
 import { sub } from '../model/geometry';
 import type { Design, Item } from '../model/types';
-import { moveItem, placeGhostItem, previewItem } from '../store/actions';
-import { useEditor } from '../store/editor';
+import { dragItem, grabItem, placeGhostItem, previewItem, toggleItem } from '../store/actions';
+import { selectedItems, useEditor } from '../store/editor';
 import { itemGeometries } from './itemGeometry';
 import { materialFor } from './materials';
 import { BoxOutline } from './Outline';
@@ -33,12 +33,11 @@ export function Items({ design, current }: { design: Design; current: boolean })
 }
 
 const ItemMesh = memo(function ItemMesh({ item, type }: { item: Item; type: ItemType }) {
-  const selected = useEditor((s) => s.selection?.kind === 'item' && s.selection.id === item.id);
-  const select = useEditor((s) => s.select);
+  const selected = useEditor((s) => selectedItems(s.selection).includes(item.id));
   const drag = useDrag({
-    onStart: () => select({ kind: 'item', id: item.id }),
+    onStart: (e) => (e.shiftKey ? toggleItem(item.id) : grabItem(item.id)),
     plane: (grabbed) => new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), grabbed),
-    change: (base, from, to) => moveItem(base, item.id, sub(to, from), REACH),
+    change: (base, from, to) => dragItem(base, item.id, sub(to, from), REACH),
   });
   return (
     <group
