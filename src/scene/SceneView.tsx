@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, events, useThree } from '@react-three/fiber';
-import { Box, Scan } from 'lucide-react';
+import { Box, Footprints, Scan, Sun } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NeutralToneMapping, type Object3D, type PerspectiveCamera } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -10,25 +10,30 @@ import { floorElevation, stairwells } from '../model/home';
 import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
+import { enterHome, leaveHome, useWalk } from '../store/walk';
+import { WalkPad } from '../ui/WalkPad';
+import { daylight, formatHour, type Daylight } from './daylight';
 import { Items, PlacementSurface } from './Items';
-import { Lighting } from './Lighting';
+import { Lamps, Lighting } from './Lighting';
 import { Rooms } from './Rooms';
+import { WalkCamera } from './WalkCamera';
 import { SlabEdges, Walls } from './Walls';
-
-const SKY = '#e6ecee';
 
 function isShown(object: Object3D | null): boolean {
   return object === null || (object.visible && !object.userData.inert && isShown(object.parent));
 }
 
-/** Everything up to the current floor; only that one reacts to the pointer. */
-function Floors() {
+/**
+ * Everything up to the current floor; only that one reacts to the pointer. A
+ * walk shows the whole home, closed.
+ */
+function Floors({ walking, light }: { walking: boolean; light: Daylight }) {
   const home = useDesign((s) => s.home);
   const design = useDesign((s) => s.design);
   const cutaway = useEditor((s) => s.cutaway);
   const current = home.floors.indexOf(design);
-  return home.floors.slice(0, current + 1).map((floor, i) => {
-    const above = i < current ? home.floors[i + 1] : undefined;
+  return (walking ? home.floors : home.floors.slice(0, current + 1)).map((floor, i) => {
+    const above = i < current || walking ? home.floors[i + 1] : undefined;
     return (
       <group
         key={floor.id}
@@ -39,11 +44,13 @@ function Floors() {
         <Rooms
           design={floor}
           floorHoles={stairwells(home.floors[i - 1], floor, footprint)}
+          closed={walking}
           ceilingHoles={above ? stairwells(floor, above, footprint) : []}
         />
-        <Walls design={floor} cutaway={cutaway && i === current} />
+        <Walls design={floor} cutaway={cutaway && i === current && !walking} />
         <Items design={floor} current={i === current} />
         {i === current && <PlacementSurface />}
+        {i === current && <Lamps design={floor} light={light} />}
       </group>
     );
   });
@@ -66,11 +73,18 @@ export function SceneView() {
   const select = useEditor((s) => s.select);
   const cutaway = useEditor((s) => s.cutaway);
   const setCutaway = useEditor((s) => s.setCutaway);
+  const hour = useEditor((s) => s.hour);
+  const setHour = useEditor((s) => s.setHour);
+  const walking = useWalk((s) => s.walker !== null);
+  const invalidate = useRef<(() => void) | null>(null);
+  const light = useMemo(() => daylight(hour), [hour]);
   const [frame, setFrame] = useState(0);
   const extent = useExtent(design);
   const homeId = useDesign((s) => s.home.id);
   const elevation = useDesign((s) => floorElevation(s.home, s.home.floors.indexOf(s.design)));
   const empty = Object.keys(design.walls).length === 0;
+
+  useEffect(() => leaveHome, []);
 
   return (
     <div className="scene" role="region" aria-label="3D view">
@@ -83,42 +97,81 @@ export function SceneView() {
         events={(store) => ({
           ...events(store),
           // Walls hidden by the cutaway must not catch clicks.
-          filter: (hits) => hits.filter((hit) => isShown(hit.object)),
+          // On a walk, dragging looks around instead.
+          filter: (hits) =>
+            useWalk.getState().walker ? [] : hits.filter((hit) => isShown(hit.object)),
         })}
+        onCreated={(state) => {
+          invalidate.current = state.invalidate;
+        }}
         onPointerMissed={(e) => {
+          if (useWalk.getState().walker) return;
           if (e.type === 'click' && useEditor.getState().tool.type === 'select') select(null);
         }}
       >
-        <color attach="background" args={[SKY]} />
-        <fog attach="fog" args={[SKY, extent.radius * 8, extent.radius * 20]} />
-        <Lighting extent={extent} elevation={elevation} />
+        <color attach="background" args={[light.sky]} />
+        <fog attach="fog" args={[light.sky, extent.radius * 8, extent.radius * 20]} />
+        <Lighting extent={extent} elevation={elevation} light={light} indoors={walking} />
         <mesh rotation-x={-Math.PI / 2} position={[extent.x, -0.02, extent.y]} receiveShadow>
           <circleGeometry args={[extent.radius * 20, 48]} />
           <meshStandardMaterial color="#bcc5c4" roughness={1} envMapIntensity={0.5} />
         </mesh>
-        <Floors />
-        <Framing
-          extent={extent}
-          elevation={elevation}
-          request={`${homeId} ${empty && elevation === 0} ${frame}`}
-        />
+        <Floors walking={walking} light={light} />
+        {walking ? (
+          <WalkCamera />
+        ) : (
+          <Framing
+            extent={extent}
+            elevation={elevation}
+            request={`${homeId} ${empty && elevation === 0} ${frame}`}
+          />
+        )}
       </Canvas>
 
       <div className="scene-controls">
         <button
           type="button"
-          aria-pressed={cutaway}
-          title="Hide outside walls that block the view"
-          onClick={() => setCutaway(!cutaway)}
+          aria-pressed={walking}
+          disabled={empty}
+          title={walking ? 'Back to the view from above' : 'Walk through the home'}
+          onClick={walking ? leaveHome : enterHome}
         >
-          <Box size={16} />
-          Cutaway
+          <Footprints size={16} />
+          {walking ? 'Leave' : 'Walk'}
         </button>
-        <button type="button" title="Show the whole home" onClick={() => setFrame(frame + 1)}>
-          <Scan size={16} />
-          Reset view
-        </button>
+        <label className="time" title="Time of day. North is up on the plan.">
+          <Sun size={16} />
+          <input
+            type="range"
+            min={0}
+            max={24}
+            step={0.25}
+            value={hour}
+            aria-label="Time of day"
+            aria-valuetext={formatHour(hour)}
+            onChange={(e) => setHour(Number(e.target.value))}
+          />
+          <output>{formatHour(hour)}</output>
+        </label>
+        {!walking && (
+          <>
+            <button
+              type="button"
+              aria-pressed={cutaway}
+              title="Hide outside walls that block the view"
+              onClick={() => setCutaway(!cutaway)}
+            >
+              <Box size={16} />
+              Cutaway
+            </button>
+            <button type="button" title="Show the whole home" onClick={() => setFrame(frame + 1)}>
+              <Scan size={16} />
+              Reset view
+            </button>
+          </>
+        )}
       </div>
+      {walking && <WalkPad onPress={() => invalidate.current?.()} />}
     </div>
   );
 }

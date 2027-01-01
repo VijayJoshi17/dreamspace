@@ -1,11 +1,12 @@
-import type { ThreeEvent } from '@react-three/fiber';
-import type { ReactNode } from 'react';
-import { Plane, Vector3 } from 'three';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Plane, Vector3, type Group } from 'three';
 import { openingPreset } from '../catalog/openings';
 import { dot, sub, unit } from '../model/geometry';
 import { alongWall, updateOpening } from '../model/operations';
 import type { Design, Finish, Opening, Wall } from '../model/types';
 import { useEditor } from '../store/editor';
+import { useWalk } from '../store/walk';
 import { materialFor } from './materials';
 import { BoxOutline } from './Outline';
 import { useDrag } from './useDrag';
@@ -190,8 +191,39 @@ function Leaf(props: {
   );
 }
 
+/** Something that swings or slides while a door stands open. */
+function Moving(props: {
+  open: boolean;
+  at: Triple;
+  turn?: number;
+  slide?: number;
+  children: ReactNode;
+}) {
+  const { open, at, turn = 0, slide = 0, children } = props;
+  const group = useRef<Group>(null);
+  const shown = useRef(0);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => invalidate(), [open, invalidate]);
+  useFrame((_, delta) => {
+    const target = Number(open);
+    if (shown.current === target) return;
+    const step = Math.min(delta, 0.05) * 2.2;
+    shown.current += Math.max(-step, Math.min(step, target - shown.current));
+    const t = shown.current * shown.current * (3 - 2 * shown.current);
+    group.current!.rotation.y = turn * t;
+    group.current!.position.x = at[0] + slide * t;
+    invalidate();
+  });
+  return (
+    <group ref={group} position={at}>
+      {children}
+    </group>
+  );
+}
+
 function OpeningParts({ opening: o, thickness }: { opening: Opening; thickness: number }) {
   const { width, height, style, frame } = o;
+  const open = useWalk((s) => s.doors.includes(o.id));
   if (o.kind === 'opening') return null;
   const isWindow = o.kind === 'window';
   const depth = thickness + 0.03;
@@ -207,7 +239,7 @@ function OpeningParts({ opening: o, thickness }: { opening: Opening; thickness: 
     const leaves = style === 'double' ? [-1, 1] : [hinge];
     const leafWidth = inner / leaves.length - 0.004;
     content = leaves.map((h) => (
-      <group key={h} position={[(h * inner) / 2, 0, z]}>
+      <Moving key={h} open={open} at={[(h * inner) / 2, 0, z]} turn={h * side * 1.45}>
         <Leaf
           width={leafWidth}
           height={innerHeight - 0.01}
@@ -215,20 +247,21 @@ function OpeningParts({ opening: o, thickness }: { opening: Opening; thickness: 
           glazed={style === 'glazed' || style === 'double'}
           finish={frame}
         />
-      </group>
+      </Moving>
     ));
   } else if (style === 'sliding' || style === 'twin') {
     const offset = style === 'sliding' ? 0.03 : 0;
     content = [-1, 1].map((k) => (
-      <Sash
-        key={k}
-        x={(k * inner) / 4}
-        y={bottom}
-        z={k * offset}
-        width={inner / 2 + offset}
-        height={innerHeight}
-        finish={frame}
-      />
+      <Moving key={k} open={open && k === hinge} at={[0, 0, 0]} slide={(-k * inner) / 2.2}>
+        <Sash
+          x={(k * inner) / 4}
+          y={bottom}
+          z={k * offset}
+          width={inner / 2 + offset}
+          height={innerHeight}
+          finish={frame}
+        />
+      </Moving>
     ));
   } else {
     content = (

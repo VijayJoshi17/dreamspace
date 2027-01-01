@@ -12,9 +12,11 @@ interface Props {
   /** Openings for stairs, in the floor and in the ceiling. */
   floorHoles: Point[][];
   ceilingHoles: Point[][];
+  /** Whether ceilings keep the sun out. */
+  closed: boolean;
 }
 
-export function Rooms({ design, floorHoles, ceilingHoles }: Props) {
+export function Rooms({ design, floorHoles, ceilingHoles, closed }: Props) {
   const { faces, sides } = topology(design);
   return roomShapes(design).map(({ room, face, outer, holes }) => {
     const index = faces.indexOf(face);
@@ -28,6 +30,7 @@ export function Rooms({ design, floorHoles, ceilingHoles }: Props) {
         rings={[outer, ...holes]}
         floorHoles={floorHoles.filter((h) => contains(outer, h[0]!))}
         ceilingHoles={ceilingHoles.filter((h) => h.every((p) => contains(outer, p)))}
+        closed={closed}
         height={Math.min(...heights)}
       />
     );
@@ -39,6 +42,7 @@ function RoomSurfaces({
   rings,
   floorHoles,
   ceilingHoles,
+  closed,
   height,
 }: Omit<Props, 'design'> & { room: Room; rings: Point[][]; height: number }) {
   const selected = useEditor((s) => s.selection?.kind === 'room' && s.selection.id === room.id);
@@ -63,7 +67,12 @@ function RoomSurfaces({
   return (
     <>
       <mesh geometry={floor} material={materialFor(room.floor)} receiveShadow onClick={onClick} />
-      <mesh geometry={ceiling} material={materialFor(room.ceiling)} onClick={onClick} />
+      <mesh
+        geometry={ceiling}
+        material={materialFor(room.ceiling)}
+        castShadow={closed}
+        onClick={onClick}
+      />
       {selected && <Outline points={rings[0]!.map((p) => [p.x, 0.02, p.y])} />}
     </>
   );

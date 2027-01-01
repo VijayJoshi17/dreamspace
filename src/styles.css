@@ -1033,3 +1033,82 @@ dialog::backdrop {
 .notice .icon-button:hover {
   background: rgb(255 255 255 / 15%);
 }
+
+/* Walking ----------------------------------------------------------------- */
+
+.scene-controls {
+  flex-wrap: wrap;
+  right: 12px;
+  pointer-events: none;
+}
+
+.scene-controls > * {
+  pointer-events: auto;
+}
+
+.scene-controls .time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.scene-controls .time input {
+  width: 96px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.scene-controls .time output {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.walk-pad {
+  position: absolute;
+  right: 16px;
+  bottom: 60px;
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+}
+
+.walk-pad button {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: var(--shadow);
+}
+
+.walk-pad button:active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.walk-pad .back {
+  grid-column: 2;
+}
+
+.plan-walker {
+  cursor: grab;
+}
+
+.plan-walker circle {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.plan-walker .sight {
+  fill: var(--accent);
+  opacity: 0.22;
+}

@@ -34,6 +34,8 @@ interface EditorStore {
   view: View;
   /** Hides the outside walls between the camera and the rooms. */
   cutaway: boolean;
+  /** Time of day in the 3D view, in hours. */
+  hour: number;
   units: Units;
   tool: Tool;
   selection: Selection | null;
@@ -47,6 +49,7 @@ interface EditorStore {
 
   setView: (view: View) => void;
   setCutaway: (cutaway: boolean) => void;
+  setHour: (hour: number) => void;
   setUnits: (units: Units) => void;
   setTool: (tool: Tool) => void;
   select: (selection: Selection | null) => void;
@@ -60,6 +63,7 @@ interface EditorStore {
 export const useEditor = create<EditorStore>()((set, get) => ({
   view: 'split',
   cutaway: true,
+  hour: 14,
   units: savedUnits(),
   tool: { type: 'select' },
   selection: null,
@@ -70,6 +74,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
 
   setView: (view) => set({ view }),
   setCutaway: (cutaway) => set({ cutaway }),
+  setHour: (hour) => set({ hour }),
   setUnits: (units) => {
     try {
       localStorage.setItem(UNITS, units);
