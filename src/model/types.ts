@@ -1,0 +1,87 @@
+import { z } from 'zod';
+
+const metres = z.number().min(-10_000).max(10_000);
+const size = z.number().min(0.01).max(1_000);
+const id = z.string().min(1).max(64);
+
+/** A material from the library, optionally recoloured. */
+export const finishSchema = z.object({
+  material: z.string().max(64),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
+});
+
+export const pointSchema = z.object({ x: metres, y: metres });
+
+export const wallSchema = z.object({
+  id,
+  a: id,
+  b: id,
+  height: size,
+  thickness: size,
+  left: finishSchema,
+  right: finishSchema,
+});
+
+export const openingSchema = z.object({
+  id,
+  wall: id,
+  kind: z.enum(['door', 'window', 'opening']),
+  style: z.string().max(64),
+  /** Distance from the wall's point `a` to the centre of the opening. */
+  at: metres,
+  width: size,
+  height: size,
+  /** Height of the bottom edge above the floor. */
+  sill: z.number().min(0).max(1_000),
+  /** Which end of the opening the hinges are on. */
+  hinge: z.enum(['start', 'end']),
+  /** Which side of the wall a door opens towards. */
+  swing: z.enum(['left', 'right']),
+  frame: finishSchema,
+});
+
+export const roomSchema = z.object({
+  id,
+  name: z.string().max(80),
+  /** Point ids in order, with the room on the left when walking along them. */
+  points: z.array(id).min(3),
+  floor: finishSchema,
+  ceiling: finishSchema,
+});
+
+export const itemSchema = z.object({
+  id,
+  type: z.string().max(64),
+  x: metres,
+  y: metres,
+  /** Clockwise on the plan. At zero the item's back faces up the plan. */
+  rotation: z.number().min(-1_000).max(1_000),
+  elevation: z.number().min(0).max(1_000),
+  width: size,
+  depth: size,
+  height: size,
+  finishes: z.record(z.string().max(64), finishSchema),
+});
+
+export const designSchema = z.object({
+  version: z.literal(1),
+  id,
+  name: z.string().max(120),
+  points: z.record(id, pointSchema),
+  walls: z.record(id, wallSchema),
+  openings: z.record(id, openingSchema),
+  rooms: z.record(id, roomSchema),
+  items: z.record(id, itemSchema),
+});
+
+export type Finish = z.infer<typeof finishSchema>;
+export type Point = z.infer<typeof pointSchema>;
+export type Wall = z.infer<typeof wallSchema>;
+export type Opening = z.infer<typeof openingSchema>;
+export type Room = z.infer<typeof roomSchema>;
+export type Item = z.infer<typeof itemSchema>;
+export type Design = z.infer<typeof designSchema>;
+export type Side = 'left' | 'right';
