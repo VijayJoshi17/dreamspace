@@ -326,7 +326,7 @@ export function updateWall(
 }
 
 /** Every wall surface facing a room. */
-function roomWalls(design: Design, roomId: string): [Wall, Side][] {
+export function roomWalls(design: Design, roomId: string): [Wall, Side][] {
   const face = roomShapes(design).find((r) => r.room.id === roomId)?.face;
   const { faces, sides } = topology(design);
   const index = face ? faces.indexOf(face) : -1;

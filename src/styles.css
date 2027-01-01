@@ -1253,3 +1253,61 @@ dialog h3 {
 .total small {
   color: var(--muted);
 }
+
+/* Ideas ------------------------------------------------------------------- */
+
+.ideas {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.styles button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+}
+
+.styles button:hover {
+  border-color: var(--ink);
+}
+
+.styles span {
+  display: flex;
+  overflow: hidden;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.styles i {
+  flex: 1;
+}
+
+.styles i:first-child {
+  flex: 2;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.check input {
+  width: auto;
+  height: auto;
+  accent-color: var(--accent);
+}
