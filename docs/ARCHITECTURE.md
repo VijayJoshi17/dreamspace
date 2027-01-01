@@ -59,6 +59,14 @@ compares furniture part by part so that chairs may stand under tables, and
 floods a grid of the floor to see which rooms can be reached. The templates and
 one-click furnishing have to pass it in the tests.
 
+### Kitchens: every arrangement is tried
+`catalog/kitchen.ts` takes the longest free stretch of each wall, then tries all
+places for the fridge, the sink and the hob and scores them: worktop beside each,
+the walk between them, the sink at a window and the hob away from it. The gaps are
+filled with the fewest cabinets that fit exactly. The result is ordinary furniture,
+so everything else in the app works with it. Its tests run the layout check on
+every plan.
+
 ### Versions: homes of their own
 A version is a complete home that remembers which one it came from. That keeps
 saving, syncing, sharing and undo as they are, and any two homes can be compared.

@@ -1,10 +1,11 @@
-import { WandSparkles } from 'lucide-react';
+import { CookingPot, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
 import { furnishRoom, ROOM_KINDS, roomKind, type RoomKind } from '../catalog/furnish';
 import { finishColor } from '../catalog/materials';
 import { STYLES, styleRoom, type Style } from '../catalog/styles';
 import type { Room } from '../model/types';
 import { useDesign } from '../store/design';
+import { useEditor } from '../store/editor';
 
 /** Furnishes and decorates a room with one click. */
 export function Ideas({ room }: { room: Room }) {
@@ -47,6 +48,15 @@ export function Ideas({ room }: { room: Room }) {
           <WandSparkles size={16} /> Furnish
         </button>
       </div>
+      {kind === 'kitchen' && (
+        <button
+          type="button"
+          className="button"
+          onClick={() => useEditor.getState().setPanel('kitchen')}
+        >
+          <CookingPot size={16} /> Plan a fitted kitchen
+        </button>
+      )}
       <fieldset className="finish">
         <legend>Style</legend>
         <div className="styles">

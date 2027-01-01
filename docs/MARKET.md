@@ -20,6 +20,7 @@ source confirmed it; a dash means it was not confirmed, not that it is missing.
 | Plan as PDF or SVG | – | PDF, DWG | – | PDF, SVG | Print to scale, SVG |
 | 3D model export | – | – | – | OBJ | glTF |
 | Warns about layout problems | – | – | – | – | Yes |
+| Kitchen fitted to the room | – | – | – | – | Yes |
 | Versions side by side | – | – | – | – | Yes |
 | Assisted furnishing | AI | AI | – | – | Rule-based |
 | Sharing | – | – | Yes | – | By link |
@@ -35,7 +36,7 @@ These matter as much as the feature list:
 - **No way to select, move or rotate several things.** Furniture can be
   selected and moved as a group, and rooms move with everything in them.
 - **Slow uploads and renders.** Everything is computed on the device.
-- **Trial billing and refunds.** No accounts.
+- **Trial billing and refunds.** Nothing to pay, and an account is optional.
 
 ## Needs a server, so not planned yet
 

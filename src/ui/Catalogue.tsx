@@ -1,4 +1,4 @@
-import { ChevronLeft, Search, X } from 'lucide-react';
+import { ChevronLeft, CookingPot, Search, X } from 'lucide-react';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -14,6 +14,7 @@ import { formatLength } from '../model/units';
 import { addInRoom } from '../store/actions';
 import { useEditor } from '../store/editor';
 import { CheckPanel } from './CheckPanel';
+import { KitchenPanel } from './KitchenPanel';
 import { TracePanel } from './TracePanel';
 import { useThumbnail } from './useThumbnail';
 
@@ -26,6 +27,13 @@ export function Catalogue() {
   }
   if (panel === 'windows') {
     return <OpeningPanel title="Windows" items={OPENINGS.filter((o) => o.kind === 'window')} />;
+  }
+  if (panel === 'kitchen') {
+    return (
+      <CataloguePanel title="Plan a kitchen">
+        <KitchenPanel />
+      </CataloguePanel>
+    );
   }
   if (panel === 'check') {
     return (
@@ -153,6 +161,15 @@ function FurniturePanel() {
         />
       </div>
       {searching && found.length === 0 && <p className="hint">Nothing matches “{query}”</p>}
+      {shown === 'Kitchen' && (
+        <button
+          type="button"
+          className="button primary"
+          onClick={() => useEditor.getState().setPanel('kitchen')}
+        >
+          <CookingPot size={16} /> Plan a kitchen
+        </button>
+      )}
       {/* A new list starts at its top. */}
       <div className="tiles" ref={tiles} key={shown ?? (searching ? 'search' : 'all')}>
         {searching

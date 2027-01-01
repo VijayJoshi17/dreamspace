@@ -2,7 +2,7 @@
 
 An interactive 3D home design platform to visualise, customise, and personalise your dream spaces with furniture, colours, texture, and architectural elements.
 
-It runs entirely in the browser. There is no account, and your homes stay on your own computer.
+It runs entirely in the browser. No account is needed: your homes stay on your own computer, unless you sign in to have them on all your devices.
 
 ![A floor plan next to the same home in 3D](docs/images/split.webp)
 
@@ -33,6 +33,12 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 
 - Find doors that hit furniture, rooms that are cut off, and beds, kitchens and bathrooms without enough room around them
 - See every finding on the plan, updated while you move things
+
+**Plan a kitchen**
+
+- Pick a shape, and cabinets in common widths fill the walls of the room, around its doors and windows
+- The sink, hob and fridge get places with worktop beside them, in easy reach of each other
+- Choose fronts and a worktop, and get a list of every cabinet with its width
 
 **Try versions**
 

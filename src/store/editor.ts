@@ -25,7 +25,7 @@ export type Tool =
   | { type: 'item'; item: Item };
 
 /** The catalogue shown beside the tools. */
-export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace' | 'check';
+export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen';
 
 export type View = 'plan' | 'split' | '3d';
 
