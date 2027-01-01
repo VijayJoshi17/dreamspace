@@ -1,4 +1,4 @@
-import { duplicateItem, placeItem } from '../catalog/placing';
+import { duplicateItems, placeItem, shiftItems, turnItems } from '../catalog/placing';
 import {
   addOpening,
   edit,
@@ -8,9 +8,10 @@ import {
   removeWall,
   setNote,
 } from '../model/operations';
+import { GRID } from '../model/snap';
 import type { Design, Item, Note, Point } from '../model/types';
 import { useDesign } from './design';
-import { useEditor, type Selection } from './editor';
+import { selectedItems, useEditor, type Selection } from './editor';
 
 const TABLE = {
   wall: 'walls',
@@ -22,11 +23,16 @@ const TABLE = {
 } as const;
 
 /** Whether the selected thing still exists, for example after an undo. */
-export const isSelectable = (design: Design, s: Selection) => s.id in design[TABLE[s.kind]];
+export const isSelectable = (design: Design, s: Selection) =>
+  s.kind === 'items' ? s.ids.every((id) => id in design.items) : s.id in design[TABLE[s.kind]];
 
 export function deleteSelection() {
   const { selection, select } = useEditor.getState();
   if (!selection || selection.kind === 'room') return;
+  if (selection.kind === 'items') {
+    useDesign.getState().apply((d) => selection.ids.reduce((r, id) => remove(r, 'items', id), d));
+    return select(null);
+  }
   const { kind, id } = selection;
   useDesign.getState().apply((d) => {
     if (kind === 'wall') return removeWall(d, id);
@@ -82,33 +88,52 @@ export function moveItem(base: Design, id: string, delta: Point, tolerance: numb
 /** Turns the selected item, or the one about to be placed. */
 export function turnItem(angle: number) {
   const { tool, selection, ghostItem, setGhostItem } = useEditor.getState();
+  const ids = selectedItems(selection);
   const turned = (item: Item) => ({ ...item, rotation: item.rotation + angle });
   if (tool.type === 'item') {
     useEditor.setState({ tool: { type: 'item', item: turned(tool.item) } });
     if (ghostItem) setGhostItem(turned(ghostItem));
-  } else if (selection?.kind === 'item') {
-    const item = useDesign.getState().design.items[selection.id];
-    if (!item) return;
-    useDesign.getState().apply((d) => patch(d, 'items', item.id, turned(item)));
+  } else if (ids.length > 0) {
+    useDesign.getState().apply((d) => turnItems(d, ids, angle));
   }
 }
 
 export function nudgeItem(delta: Point) {
-  const { selection } = useEditor.getState();
-  const item = selection?.kind === 'item' && useDesign.getState().design.items[selection.id];
-  if (!item) return false;
-  const moved = { x: item.x + delta.x, y: item.y + delta.y };
-  useDesign.getState().apply((d) => patch(d, 'items', item.id, moved));
+  const ids = selectedItems(useEditor.getState().selection);
+  if (ids.length === 0) return false;
+  useDesign.getState().apply((d) => shiftItems(d, ids, delta));
   return true;
 }
 
 export function duplicateSelection() {
+  const { selection, selectItems } = useEditor.getState();
+  const { design, apply } = useDesign.getState();
+  const originals = selectedItems(selection).flatMap((id) => design.items[id] ?? []);
+  if (originals.length === 0) return;
+  const copies = duplicateItems(originals);
+  apply((d) => copies.reduce((result, copy) => addItem(copy)(result), d));
+  selectItems(copies.map((c) => c.id));
+}
+
+/** Adds a piece of furniture to the selection, or takes it out again. */
+export function toggleItem(id: string) {
+  const { selection, selectItems } = useEditor.getState();
+  const ids = selectedItems(selection);
+  selectItems(ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]);
+}
+
+/** Selects an item that is being picked up, unless its whole group is. */
+export function grabItem(id: string) {
   const { selection, select } = useEditor.getState();
-  const item = selection?.kind === 'item' && useDesign.getState().design.items[selection.id];
-  if (!item) return;
-  const copy = duplicateItem(item);
-  useDesign.getState().apply(addItem(copy));
-  select({ kind: 'item', id: copy.id });
+  if (!(selection?.kind === 'items' && selection.ids.includes(id))) select({ kind: 'item', id });
+}
+
+/** Moves an item, or the group it is selected with, as part of a drag. */
+export function dragItem(base: Design, id: string, delta: Point, tolerance: number): Design {
+  const ids = selectedItems(useEditor.getState().selection);
+  if (ids.length < 2 || !ids.includes(id)) return moveItem(base, id, delta, tolerance);
+  const onGrid = (v: number) => Math.round(v / GRID) * GRID;
+  return shiftItems(base, ids, { x: onGrid(delta.x), y: onGrid(delta.y) });
 }
 
 /** Adds a dimension or a text and selects it. */

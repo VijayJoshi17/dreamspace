@@ -1,5 +1,16 @@
-import { add, contains, dot, leftOf, project, rotate, scale, sub, unit } from '../model/geometry';
-import { newId } from '../model/operations';
+import {
+  add,
+  bounds,
+  contains,
+  dot,
+  leftOf,
+  project,
+  rotate,
+  scale,
+  sub,
+  unit,
+} from '../model/geometry';
+import { edit, newId } from '../model/operations';
 import { GRID } from '../model/snap';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Item, Point } from '../model/types';
@@ -143,8 +154,39 @@ function surfaceUnder(design: Design, item: Item): number {
   return Math.max(0, ...tops);
 }
 
-/** A copy placed just beside the original. */
-export function duplicateItem(item: Item): Item {
-  const beside = rotate({ x: item.width + 0.05, y: 0 }, item.rotation);
-  return { ...item, ...add(item, beside), id: newId() };
+/** Copies placed just beside the originals, keeping their arrangement. */
+export function duplicateItems(items: Item[]): Item[] {
+  const box = bounds(items.flatMap(footprint));
+  if (!box) return [];
+  // One item goes beside itself, whichever way it faces.
+  const [only] = items;
+  const beside =
+    items.length === 1
+      ? rotate({ x: only!.width + 0.05, y: 0 }, only!.rotation)
+      : { x: box.maxX - box.minX + 0.05, y: 0 };
+  return items.map((item) => ({ ...item, ...add(item, beside), id: newId() }));
+}
+
+export function shiftItems(design: Design, ids: string[], delta: Point): Design {
+  return edit(design, (draft) => {
+    for (const id of ids) {
+      const item = draft.items[id];
+      if (item) draft.items[id] = { ...item, ...add(item, delta) };
+    }
+  });
+}
+
+/** Turns items around the middle of all of them. */
+export function turnItems(design: Design, ids: string[], angle: number): Design {
+  const items = ids.flatMap((id) => design.items[id] ?? []);
+  const box = bounds(items.flatMap(footprint));
+  if (!box) return design;
+  const middle =
+    items.length === 1 ? items[0]! : { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
+  return edit(design, (draft) => {
+    for (const item of items) {
+      const at = add(middle, rotate(sub(item, middle), angle));
+      draft.items[item.id] = { ...item, ...at, rotation: item.rotation + angle };
+    }
+  });
 }

@@ -6,7 +6,12 @@ import type { Units } from '../model/units';
 
 export type Selection =
   | { kind: 'wall'; id: string; side?: Side }
-  | { kind: 'point' | 'room' | 'opening' | 'item' | 'note'; id: string };
+  | { kind: 'point' | 'room' | 'opening' | 'item' | 'note'; id: string }
+  | { kind: 'items'; ids: string[] };
+
+/** The furniture that is selected, alone or together. */
+export const selectedItems = (s: Selection | null): string[] =>
+  s?.kind === 'item' ? [s.id] : s?.kind === 'items' ? s.ids : [];
 
 export type Tool =
   | { type: 'select' }
@@ -64,6 +69,8 @@ interface EditorStore {
   setUnits: (units: Units) => void;
   setTool: (tool: Tool) => void;
   select: (selection: Selection | null) => void;
+  /** Selects pieces of furniture, whether there are none, one or more. */
+  selectItems: (ids: string[]) => void;
   setDraft: (draft: Point | null) => void;
   setLine: (line: [Point, Point] | null) => void;
   setPanel: (panel: PanelName | null) => void;
@@ -103,6 +110,11 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setTool: (tool) =>
     set({ tool, draft: null, line: null, ghost: null, ghostItem: null, selection: null }),
   select: (selection) => set({ selection }),
+  selectItems: (ids) =>
+    set({
+      selection:
+        ids.length > 1 ? { kind: 'items', ids } : ids[0] ? { kind: 'item', id: ids[0] } : null,
+    }),
   setDraft: (draft) => set({ draft }),
   setLine: (line) => set({ line, draft: null }),
   setPanel: (panel) =>
