@@ -1838,11 +1838,136 @@ a.button {
     font-size: 3.4mm;
   }
 
+  .print-pages h1,
+  .print-pages h2,
+  .print-pages p,
+  .print-pages figure {
+    margin: 0;
+  }
+
+  .print-pages h1 {
+    font-size: 11mm;
+    line-height: 1.2;
+  }
+
+  .print-pages h2 {
+    font-size: 5.6mm;
+  }
+
+  .print-pages img {
+    display: block;
+    width: 100%;
+    border-radius: 2mm;
+    object-fit: cover;
+    print-color-adjust: exact;
+  }
+
+  .print-pages .cover {
+    gap: 6mm;
+  }
+
+  .print-pages .cover img {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .print-pages .cover p {
+    color: var(--muted);
+    font-size: 4.4mm;
+  }
+
+  .print-pages .photos {
+    justify-content: flex-start;
+    gap: 6mm;
+  }
+
+  .print-pages .photos div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4mm 6mm;
+  }
+
+  .print-pages .photos img {
+    height: 71mm;
+  }
+
+  .print-pages .photos .single {
+    grid-template-columns: 1fr;
+  }
+
+  .print-pages .photos .single img {
+    height: 158mm;
+  }
+
+  .print-pages figcaption {
+    padding-top: 1.4mm;
+    font-size: 3.6mm;
+  }
+
+  .print-pages .flow {
+    display: block;
+    height: auto;
+  }
+
+  .print-pages table {
+    width: 100%;
+    margin-top: 4mm;
+    border-collapse: collapse;
+    font-size: 3.4mm;
+  }
+
+  .print-pages :is(th, td) {
+    padding: 1.3mm 4mm 1.3mm 0;
+    border-bottom: 0.2mm solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .print-pages tr {
+    break-inside: avoid;
+  }
+
+  .print-pages .part th {
+    padding-top: 4mm;
+    break-after: avoid;
+  }
+
+  .print-pages .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
   .print-pages .scale-bar {
     border: 0.3mm solid var(--ink);
     border-top: 0;
     text-align: center;
   }
+}
+
+/* Presentation ------------------------------------------------------------ */
+
+.presentation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.presentation .check {
+  margin: 0;
+}
+
+.presentation .button-row .button {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+
+.presentation .button-row {
+  display: flex;
+  margin-top: 4px;
 }
 
 /* Shortcuts --------------------------------------------------------------- */

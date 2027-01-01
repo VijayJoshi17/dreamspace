@@ -173,6 +173,27 @@ test('plan a kitchen that fits the room', async ({ page }) => {
   await expect(page.getByText('Corner cabinet, 95 cm')).toHaveCount(2);
 });
 
+test('a presentation has pictures, plans and the list', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.print = () => document.body.classList.add('printed');
+  });
+  await page.getByRole('button', { name: /Studio/ }).click();
+  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('button', { name: /^Presentation/ }).click();
+  await page.getByRole('button', { name: 'Make presentation' }).click();
+  await expect(page.locator('body.printed')).toBeVisible({ timeout: 20_000 });
+  const pages = page.locator('.print-pages');
+  await expect(pages.locator('.cover img')).toHaveCount(1);
+  expect(await pages.locator('figure img').count()).toBeGreaterThan(0);
+  await expect(pages.getByText('Sizes and finishes')).toHaveCount(1);
+  await expect(pages.getByText('Shopping list')).toHaveCount(1);
+  // The app is as it was, and the pages go when printing is over.
+  await expect(page.getByRole('button', { name: 'Roof' })).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(pages).toHaveCount(0);
+});
+
 test('the layout check finds a blocked door and solves it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Empty plan/ }).click();
