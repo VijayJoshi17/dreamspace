@@ -51,7 +51,10 @@ export function PlanOpening({
       <rect x={-half} y={-t / 2} width={o.width} height={t} />
       {o.kind === 'window' && <path d={`M${-half} ${-t / 8}H${half}M${-half} ${t / 8}H${half}`} />}
       {o.style === 'sliding' && (
-        <path className="leaf" d={`M${-half} ${-t / 6}H${half * 0.1}M${-half * 0.1} ${t / 6}H${half}`} />
+        <path
+          className="leaf"
+          d={`M${-half} ${-t / 6}H${half * 0.1}M${-half * 0.1} ${t / 6}H${half}`}
+        />
       )}
       {openingPreset(o.style).hinged &&
         (o.style === 'double'

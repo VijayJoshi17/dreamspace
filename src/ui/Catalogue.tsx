@@ -1,12 +1,15 @@
-import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Search, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { CATEGORIES, ITEMS, searchItems, type Category, type ItemType } from '../catalog/furniture';
 import { OPENINGS, type OpeningPreset } from '../catalog/openings';
 import { formatLength } from '../model/units';
 import { useEditor } from '../store/editor';
+import { useThumbnail } from './useThumbnail';
 
 /** Things that can be added to the design, beside the tool rail. */
 export function Catalogue() {
   const panel = useEditor((s) => s.panel);
+  if (panel === 'furniture') return <FurniturePanel />;
   if (panel === 'doors') {
     return <OpeningPanel title="Doors" items={OPENINGS.filter((o) => o.kind !== 'window')} />;
   }
@@ -59,6 +62,63 @@ function OpeningPanel({ title, items }: { title: string; items: OpeningPreset[] 
         ))}
       </div>
     </CataloguePanel>
+  );
+}
+
+function FurniturePanel() {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<Category>('Living');
+  const items = query.trim() ? searchItems(query) : ITEMS.filter((i) => i.category === category);
+  return (
+    <CataloguePanel title="Furnish">
+      <div className="search">
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          placeholder="Search"
+          aria-label="Search the catalogue"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {!query.trim() && (
+        <div className="chips" role="group" aria-label="Category">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={c === category}
+              onClick={() => setCategory(c)}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      {items.length === 0 && <p className="hint">Nothing matches “{query}”.</p>}
+      <div className="tiles">
+        {items.map((item) => (
+          <ItemTile key={item.id} item={item} />
+        ))}
+      </div>
+    </CataloguePanel>
+  );
+}
+
+function ItemTile({ item }: { item: ItemType }) {
+  const placing = useEditor((s) => s.tool.type === 'item' && s.tool.item.type === item.id);
+  const startPlacing = useEditor((s) => s.startPlacing);
+  const image = useThumbnail(item);
+  return (
+    <button
+      type="button"
+      className="tile"
+      aria-pressed={placing}
+      onClick={() => startPlacing(item.id)}
+    >
+      <span className="thumbnail">{image && <img src={image} alt="" />}</span>
+      <span>{item.name}</span>
+    </button>
   );
 }
 

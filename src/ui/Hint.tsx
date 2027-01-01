@@ -14,8 +14,16 @@ export function Hint() {
     text = draft ? 'Click the opposite corner.' : 'Drag out a rectangle for the room.';
   } else if (tool.type === 'opening') {
     text = 'Click a wall to place it. Esc to stop.';
+  } else if (tool.type === 'item') {
+    text = 'Click to place it. Q and E rotate, Shift-click places several, Esc to stop.';
   } else if (empty) {
     text = 'Start with the Room tool, or draw wall by wall.';
   }
-  return text && <p className="canvas-hint" role="status">{text}</p>;
+  return (
+    text && (
+      <p className="canvas-hint" role="status">
+        {text}
+      </p>
+    )
+  );
 }

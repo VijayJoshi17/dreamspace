@@ -1,4 +1,15 @@
-import { add, distance, dot, intersectLines, leftOf, project, rotate, scale, sub, unit } from './geometry';
+import {
+  add,
+  distance,
+  dot,
+  intersectLines,
+  leftOf,
+  project,
+  rotate,
+  scale,
+  sub,
+  unit,
+} from './geometry';
 import type { Design, Point } from './types';
 
 export const GRID = 0.05;
@@ -54,7 +65,10 @@ export function snapPoint(
       if (meeting) return { point: meeting, target: 'wall', guides: [] };
 
       for (const c of corners) {
-        for (const axis of [{ x: 1, y: 0 }, { x: 0, y: 1 }]) {
+        for (const axis of [
+          { x: 1, y: 0 },
+          { x: 0, y: 1 },
+        ]) {
           const q = intersectLines(from, d, c, axis);
           if (q && distance(q, p) < tolerance && distance(q, from) > tolerance) {
             return { point: q, guides: [[c, q]] };

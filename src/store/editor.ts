@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import type { Opening, Point, Side } from '../model/types';
+import { createItem } from '../catalog/placing';
+import { itemType } from '../catalog/furniture';
+import type { Item, Opening, Point, Side } from '../model/types';
 import type { Units } from '../model/units';
 
 export type Selection =
@@ -10,10 +12,11 @@ export type Tool =
   | { type: 'select' }
   | { type: 'wall' }
   | { type: 'room' }
-  | { type: 'opening'; style: string };
+  | { type: 'opening'; style: string }
+  | { type: 'item'; item: Item };
 
 /** The catalogue shown beside the tools. */
-export type PanelName = 'doors' | 'windows';
+export type PanelName = 'doors' | 'windows' | 'furniture';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -29,6 +32,8 @@ interface EditorStore {
   panel: PanelName | null;
   /** The door or window that a click would place, shown in both views. */
   ghost: Opening | null;
+  /** The furniture that a click would place. */
+  ghostItem: Item | null;
 
   setView: (view: View) => void;
   setCutaway: (cutaway: boolean) => void;
@@ -38,9 +43,11 @@ interface EditorStore {
   setDraft: (draft: Point | null) => void;
   setPanel: (panel: PanelName | null) => void;
   setGhost: (ghost: Opening | null) => void;
+  setGhostItem: (item: Item | null) => void;
+  startPlacing: (type: string) => void;
 }
 
-export const useEditor = create<EditorStore>()((set) => ({
+export const useEditor = create<EditorStore>()((set, get) => ({
   view: 'split',
   cutaway: true,
   units: 'metric',
@@ -49,13 +56,20 @@ export const useEditor = create<EditorStore>()((set) => ({
   draft: null,
   panel: null,
   ghost: null,
+  ghostItem: null,
 
   setView: (view) => set({ view }),
   setCutaway: (cutaway) => set({ cutaway }),
   setUnits: (units) => set({ units }),
-  setTool: (tool) => set({ tool, draft: null, ghost: null, selection: null }),
+  setTool: (tool) => set({ tool, draft: null, ghost: null, ghostItem: null, selection: null }),
   select: (selection) => set({ selection }),
   setDraft: (draft) => set({ draft }),
-  setPanel: (panel) => set({ panel, tool: { type: 'select' }, draft: null, ghost: null }),
+  setPanel: (panel) =>
+    set({ panel, tool: { type: 'select' }, draft: null, ghost: null, ghostItem: null }),
   setGhost: (ghost) => set({ ghost }),
+  setGhostItem: (ghostItem) => set({ ghostItem }),
+  startPlacing: (id) => {
+    const type = itemType(id);
+    if (type) get().setTool({ type: 'item', item: createItem(type) });
+  },
 }));

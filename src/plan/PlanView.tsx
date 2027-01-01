@@ -1,12 +1,23 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
-import { add, distance, labelPoint, leftOf, lerp, scale, sub, unit } from '../model/geometry';
+import {
+  add,
+  distance,
+  labelPoint,
+  leftOf,
+  lerp,
+  rotate,
+  scale,
+  sub,
+  unit,
+} from '../model/geometry';
 import {
   addRectangle,
   addWalls,
   movePoints,
   moveWall,
+  patch,
   updateOpening,
   wallLength,
 } from '../model/operations';
@@ -14,9 +25,10 @@ import { snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
-import { placeGhost } from '../store/actions';
+import { moveItem, placeGhost, placeGhostItem, previewItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor, type Selection } from '../store/editor';
+import { PlanItem } from './PlanItem';
 import { PlanOpening } from './PlanOpening';
 import { useViewport } from './useViewport';
 
@@ -30,6 +42,7 @@ const path = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L
 type Gesture =
   | { type: 'pan'; select: boolean }
   | { type: 'drag'; target: Selection; from: Point }
+  | { type: 'turn'; id: string }
   | { type: 'draw' };
 
 interface ActiveGesture {
@@ -44,7 +57,18 @@ export function PlanView() {
   const svg = useRef<SVGSVGElement>(null);
   const { size, viewport, toPlan, toScreen, zoomAt, zoomBy, panBy, fit } = useViewport(svg);
   const design = useDesign((s) => s.design);
-  const { tool, selection, draft, units, ghost, select, setDraft, setGhost } = useEditor();
+  const {
+    tool,
+    selection,
+    draft,
+    units,
+    ghost,
+    ghostItem,
+    select,
+    setDraft,
+    setGhost,
+    setGhostItem,
+  } = useEditor();
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [typed, setTyped] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
@@ -67,6 +91,7 @@ export function PlanView() {
     snapPoint(design, p, { tolerance, from: tool.type === 'wall' ? draft : null });
 
   const findGhost = (p: Point) => {
+    previewItem(p, tolerance);
     if (tool.type !== 'opening') return;
     setGhost(openingAt(design, openingPreset(tool.style), p, 24 / viewport.scale));
   };
@@ -134,17 +159,21 @@ export function PlanView() {
       const snap = snapTo(from);
       setCursor(snap);
       place(snap);
-    } else if (tool.type === 'opening') {
+    } else if (tool.type === 'opening' || tool.type === 'item') {
       findGhost(from);
-      placeGhost();
+      if (tool.type === 'opening') placeGhost();
+      else placeGhostItem(e.shiftKey);
       return;
     } else {
+      const handle = (e.target as Element).closest<SVGElement>('[data-turn]');
       const hit = (e.target as Element).closest<SVGElement>('[data-kind]');
       const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Selection);
-      gesture =
-        target && target.kind !== 'room'
-          ? { type: 'drag', target, from }
-          : { type: 'pan', select: true };
+      if (handle) gesture = { type: 'turn', id: handle.dataset.turn! };
+      else
+        gesture =
+          target && target.kind !== 'room'
+            ? { type: 'drag', target, from }
+            : { type: 'pan', select: true };
       if (gesture.type === 'drag') select(target);
     }
     active.current = {
@@ -180,6 +209,15 @@ export function PlanView() {
       panBy(e.clientX - a.x, e.clientY - a.y);
       a.x = e.clientX;
       a.y = e.clientY;
+    } else if (a.gesture.type === 'turn') {
+      const { id } = a.gesture;
+      useDesign.getState().preview((d) => {
+        const item = d.items[id];
+        if (!item) return d;
+        const step = e.shiftKey ? Math.PI / 180 : Math.PI / 12;
+        const angle = Math.atan2(p.y - item.y, p.x - item.x) - Math.PI / 2;
+        return patch(d, 'items', id, { rotation: Math.round(angle / step) * step });
+      });
     } else if (a.gesture.type === 'drag') {
       drag(a.gesture, p);
     }
@@ -195,6 +233,8 @@ export function PlanView() {
       });
     } else if (target.kind === 'wall') {
       preview((d) => moveWall(d, id, snapWallShift(d, id, sub(p, from), tolerance)));
+    } else if (target.kind === 'item') {
+      preview((d) => moveItem(d, id, sub(p, from), tolerance));
     } else if (target.kind === 'opening') {
       preview((d) => {
         const near = wallNear(d, p, Infinity);
@@ -210,7 +250,7 @@ export function PlanView() {
     active.current = null;
     if (e.type === 'pointercancel') return useDesign.getState().cancel();
 
-    if (a.gesture.type === 'drag') useDesign.getState().commit();
+    if (a.gesture.type === 'drag' || a.gesture.type === 'turn') useDesign.getState().commit();
     else if (a.gesture.type === 'draw' && a.moved) {
       // Press, drag and release draws in one go.
       if (useEditor.getState().draft) place(snapTo(toPlan(e.clientX, e.clientY)));
@@ -233,6 +273,8 @@ export function PlanView() {
   const rooms = roomShapes(design);
   const { faces, sides } = topology(design);
 
+  const selectedItem =
+    selection?.kind === 'item' && tool.type === 'select' ? design.items[selection.id] : undefined;
   const labelled = Object.values(design.walls).filter(
     (w) =>
       isSelected('wall', w.id) ||
@@ -257,7 +299,10 @@ export function PlanView() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerOver={onPointerOver}
-        onPointerLeave={() => setGhost(null)}
+        onPointerLeave={() => {
+          setGhost(null);
+          setGhostItem(null);
+        }}
         onDoubleClick={() => setDraft(null)}
       >
         <Grid size={size} viewport={viewport} />
@@ -272,6 +317,15 @@ export function PlanView() {
               fillRule="evenodd"
             />
           ))}
+          {Object.values(design.items)
+            .sort((i, j) => i.elevation + i.height - (j.elevation + j.height))
+            .map((item) => (
+              <PlanItem
+                key={item.id}
+                item={item}
+                className={isSelected('item', item.id) ? 'selected' : ''}
+              />
+            ))}
           {Object.values(design.walls).map((w) => (
             <path
               key={w.id}
@@ -290,6 +344,7 @@ export function PlanView() {
             />
           ))}
           {ghost && <PlanOpening design={design} opening={ghost} className="ghost" />}
+          {ghostItem && <PlanItem item={ghostItem} className="ghost" />}
         </g>
 
         {rooms.map(({ room, face, outer, holes }) => {
@@ -333,6 +388,19 @@ export function PlanView() {
             );
           })}
 
+        {selectedItem && (
+          <TurnHandle
+            id={selectedItem.id}
+            from={toScreen(selectedItem)}
+            to={toScreen(
+              add(
+                selectedItem,
+                rotate({ x: 0, y: selectedItem.depth / 2 + 26 / zoom }, selectedItem.rotation),
+              ),
+            )}
+          />
+        )}
+
         {drawing && cursor && (
           <g className="plan-draft">
             {cursor.guides.map(([from, to], i) => {
@@ -372,7 +440,12 @@ export function PlanView() {
         <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.3)}>
           <Plus size={16} />
         </button>
-        <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.3)}>
+        <button
+          type="button"
+          aria-label="Zoom out"
+          title="Zoom out"
+          onClick={() => zoomBy(1 / 1.3)}
+        >
           <Minus size={16} />
         </button>
         <button
@@ -459,12 +532,19 @@ function Dimension({
   let angle = (Math.atan2(d.y, d.x) * 180) / Math.PI;
   if (angle > 90 || angle <= -90) angle += 180;
   return (
-    <g
-      className="plan-dimension"
-      transform={`translate(${middle.x} ${middle.y}) rotate(${angle})`}
-    >
+    <g className="plan-dimension" transform={`translate(${middle.x} ${middle.y}) rotate(${angle})`}>
       <rect x={-text.length * 3.6 - 5} y={-9} width={text.length * 7.2 + 10} height={18} rx={4} />
       <text>{text}</text>
+    </g>
+  );
+}
+
+function TurnHandle({ id, from, to }: { id: string; from: Point; to: Point }) {
+  return (
+    <g className="plan-turn" data-turn={id}>
+      <line {...ends(from, to)} />
+      <circle cx={to.x} cy={to.y} r={7} />
+      <title>Drag to rotate</title>
     </g>
   );
 }

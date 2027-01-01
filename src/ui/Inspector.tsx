@@ -1,10 +1,11 @@
-import { FlipHorizontal2, FlipVertical2, Trash2, X } from 'lucide-react';
+import { Copy, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { itemType } from '../catalog/furniture';
 import { OPENINGS, openingPreset } from '../catalog/openings';
 import { patch, setWallLength, updateOpening, updateWall, wallLength } from '../model/operations';
 import { floorArea, roomShapes } from '../model/topology';
 import { formatArea } from '../model/units';
-import { deleteSelection, isSelectable } from '../store/actions';
+import { deleteSelection, duplicateSelection, isSelectable, turnItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { LengthField } from './NumberField';
@@ -39,8 +40,8 @@ export function Inspector() {
           <p className="hint">Drag to move it. Deleting it also removes the walls it joins.</p>
         </Panel>
       );
-    default:
-      return null;
+    case 'item':
+      return <ItemInspector id={selection.id} />;
   }
 }
 
@@ -177,7 +178,13 @@ function OpeningInspector({ id }: { id: string }) {
           ))}
         </select>
       </div>
-      <LengthField label="Width" value={o.width} min={0.3} max={20} onChange={(width) => change({ width })} />
+      <LengthField
+        label="Width"
+        value={o.width}
+        min={0.3}
+        max={20}
+        onChange={(width) => change({ width })}
+      />
       <LengthField
         label="Height"
         value={o.height}
@@ -213,6 +220,63 @@ function OpeningInspector({ id }: { id: string }) {
           </button>
         </div>
       )}
+    </Panel>
+  );
+}
+
+function ItemInspector({ id }: { id: string }) {
+  const item = useDesign((s) => s.design.items[id]!);
+  const apply = useDesign((s) => s.apply);
+  const change = (values: Partial<typeof item>) => apply((d) => patch(d, 'items', id, values));
+  const size = (key: 'width' | 'depth' | 'height', label: string) => (
+    <LengthField
+      label={label}
+      value={item[key]}
+      min={0.01}
+      max={12}
+      onChange={(value) => change({ [key]: value })}
+    />
+  );
+  return (
+    <Panel title={itemType(item.type)?.name ?? 'Item'} removable>
+      {size('width', 'Width')}
+      {size('depth', 'Depth')}
+      {size('height', 'Height')}
+      <LengthField
+        label="Above floor"
+        value={item.elevation}
+        max={12}
+        onChange={(elevation) => change({ elevation })}
+      />
+      <div className="button-row">
+        <button
+          type="button"
+          className="button"
+          title="Rotate left (Q)"
+          aria-label="Rotate left"
+          onClick={() => turnItem(-Math.PI / 4)}
+        >
+          <RotateCcw size={16} />
+        </button>
+        <button
+          type="button"
+          className="button"
+          title="Rotate right (E)"
+          aria-label="Rotate right"
+          onClick={() => turnItem(Math.PI / 4)}
+        >
+          <RotateCw size={16} />
+        </button>
+        <button
+          type="button"
+          className="button"
+          title="Duplicate (Ctrl+D)"
+          aria-label="Duplicate"
+          onClick={duplicateSelection}
+        >
+          <Copy size={16} />
+        </button>
+      </div>
     </Panel>
   );
 }

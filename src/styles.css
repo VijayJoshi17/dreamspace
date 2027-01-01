@@ -252,7 +252,8 @@ input {
 
 .tool-wall,
 .tool-room,
-.tool-opening {
+.tool-opening,
+.tool-item {
   cursor: crosshair;
 }
 
@@ -388,7 +389,8 @@ input {
 
 .canvas-hint {
   position: absolute;
-  bottom: 16px;
+  top: 12px;
+  z-index: 1;
   left: 50%;
   max-width: calc(100% - 260px);
   padding: 7px 14px;
@@ -604,4 +606,114 @@ input {
 
 .plan-opening.ghost {
   pointer-events: none;
+}
+
+/* Furniture --------------------------------------------------------------- */
+
+.search {
+  position: relative;
+}
+
+.search svg {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  color: var(--muted);
+}
+
+.search input {
+  width: 100%;
+  padding-left: 32px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chips button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: none;
+  font-size: 12.5px;
+}
+
+.chips button:hover {
+  background: var(--hover);
+}
+
+.chips button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.thumbnail {
+  display: block;
+  width: 88px;
+  height: 80px;
+}
+
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.plan-item {
+  stroke: rgb(27 42 51 / 55%);
+  stroke-width: 0.8px;
+}
+
+.plan-item path {
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-item .footprint {
+  fill: transparent;
+  stroke: none;
+}
+
+.tool-select .plan-item {
+  cursor: move;
+}
+
+.tool-select .plan-item:hover {
+  stroke: var(--ink);
+}
+
+.plan-item.selected .footprint {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.plan-item.ghost {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.plan-turn {
+  cursor: grab;
+}
+
+.plan-turn line {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.plan-turn circle {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.plan-label {
+  paint-order: stroke;
+  stroke: rgb(255 255 255 / 85%);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
