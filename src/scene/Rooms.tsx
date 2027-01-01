@@ -2,7 +2,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Point, Room } from '../model/types';
 import { useEditor } from '../store/editor';
-import { FinishMaterial } from './FinishMaterial';
+import { materialFor } from './materials';
 import { surfaceGeometry, useGeometry } from './geometry';
 import { Outline } from './Outline';
 
@@ -40,12 +40,8 @@ function RoomSurfaces({ room, rings, height }: { room: Room; rings: Point[][]; h
 
   return (
     <>
-      <mesh geometry={floor} receiveShadow onClick={onClick}>
-        <FinishMaterial finish={room.floor} />
-      </mesh>
-      <mesh geometry={ceiling} onClick={onClick}>
-        <FinishMaterial finish={room.ceiling} />
-      </mesh>
+      <mesh geometry={floor} material={materialFor(room.floor)} receiveShadow onClick={onClick} />
+      <mesh geometry={ceiling} material={materialFor(room.ceiling)} onClick={onClick} />
       {selected && <Outline points={rings[0]!.map((p) => [p.x, 0.02, p.y])} />}
     </>
   );

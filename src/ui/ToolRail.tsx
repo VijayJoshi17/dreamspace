@@ -1,4 +1,4 @@
-import { DoorOpen, Grid2x2, MousePointer2, PenLine, Square } from 'lucide-react';
+import { Armchair, DoorOpen, Grid2x2, MousePointer2, PenLine, Square } from 'lucide-react';
 import { useEditor, type Tool } from '../store/editor';
 
 const TOOLS = [
@@ -8,6 +8,7 @@ const TOOLS = [
 ] as const;
 
 const PANELS = [
+  { name: 'furniture', label: 'Furnish', icon: Armchair },
   { name: 'doors', label: 'Doors', icon: DoorOpen },
   { name: 'windows', label: 'Windows', icon: Grid2x2 },
 ] as const;

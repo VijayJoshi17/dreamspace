@@ -25,7 +25,10 @@ class Builder {
   }
 
   quad(material: number, corners: Vector3[], uvs: [number, number][], normal: Vector3) {
-    for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]] as const) {
+    for (const [i, j, k] of [
+      [0, 1, 2],
+      [0, 2, 3],
+    ] as const) {
       this.triangle(
         material,
         [corners[i]!, corners[j]!, corners[k]!],
@@ -128,7 +131,12 @@ export function wallGeometry(
         builder.quad(
           material,
           [at(on(s0, n), y0), at(on(s1, n), y0), at(on(s1, n), y1), at(on(s0, n), y1)],
-          [[s0, y0], [s1, y0], [s1, y1], [s0, y1]],
+          [
+            [s0, y0],
+            [s1, y0],
+            [s1, y1],
+            [s0, y1],
+          ],
           normal,
         );
       }
@@ -137,20 +145,46 @@ export function wallGeometry(
 
   // The inner surfaces of each hole.
   for (const h of holes) {
-    for (const [s, normal] of [[h.from, forward], [h.to, backward]] as const) {
+    for (const [s, normal] of [
+      [h.from, forward],
+      [h.to, backward],
+    ] as const) {
       builder.quad(
         WALL_RIM,
-        [at(on(s, half), h.bottom), at(on(s, -half), h.bottom), at(on(s, -half), h.top), at(on(s, half), h.top)],
-        [[0, h.bottom], [2 * half, h.bottom], [2 * half, h.top], [0, h.top]],
+        [
+          at(on(s, half), h.bottom),
+          at(on(s, -half), h.bottom),
+          at(on(s, -half), h.top),
+          at(on(s, half), h.top),
+        ],
+        [
+          [0, h.bottom],
+          [2 * half, h.bottom],
+          [2 * half, h.top],
+          [0, h.top],
+        ],
         normal,
       );
     }
-    for (const [y, up] of [[Math.max(h.bottom, 0.002), 1], [h.top, -1]] as const) {
+    for (const [y, up] of [
+      [Math.max(h.bottom, 0.002), 1],
+      [h.top, -1],
+    ] as const) {
       if (up === -1 && h.top >= height) continue;
       builder.quad(
         WALL_RIM,
-        [at(on(h.from, half), y), at(on(h.to, half), y), at(on(h.to, -half), y), at(on(h.from, -half), y)],
-        [[h.from, 0], [h.to, 0], [h.to, 2 * half], [h.from, 2 * half]],
+        [
+          at(on(h.from, half), y),
+          at(on(h.to, half), y),
+          at(on(h.to, -half), y),
+          at(on(h.from, -half), y),
+        ],
+        [
+          [h.from, 0],
+          [h.to, 0],
+          [h.to, 2 * half],
+          [h.from, 2 * half],
+        ],
         new Vector3(0, up, 0),
       );
     }
@@ -172,7 +206,12 @@ export function wallGeometry(
     builder.quad(
       WALL_RIM,
       [at(p, 0), at(q, 0), at(q, height), at(p, height)],
-      [[0, 0], [width, 0], [width, height], [0, height]],
+      [
+        [0, 0],
+        [width, 0],
+        [width, height],
+        [0, height],
+      ],
       normal,
     );
   }

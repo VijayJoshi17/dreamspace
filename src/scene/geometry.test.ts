@@ -46,8 +46,12 @@ describe('walls', () => {
     const normal = new Vector3(d.z, 0, -d.x);
     const blocked = (s: number, y: number) =>
       [1, -1].map((k) => {
-        const origin = new Vector3(a.x, y, a.y).addScaledVector(d, s).addScaledVector(normal, k * 3);
-        return new Raycaster(origin, normal.clone().multiplyScalar(-k)).intersectObject(mesh).length > 0;
+        const origin = new Vector3(a.x, y, a.y)
+          .addScaledVector(d, s)
+          .addScaledVector(normal, k * 3);
+        return (
+          new Raycaster(origin, normal.clone().multiplyScalar(-k)).intersectObject(mesh).length > 0
+        );
       });
     expect(blocked(0.8, 1)).toEqual([false, false]);
     expect(blocked(2, 1.5)).toEqual([false, false]);

@@ -21,9 +21,7 @@ const p = (x: number, y: number): Point => ({ x, y });
 const count = (o: object) => Object.keys(o).length;
 const square = () => addRectangle(emptyDesign(), p(0, 0), p(4, 4));
 const pointAt = (d: Design, x: number, y: number) =>
-  Object.keys(d.points).find(
-    (id) => Math.hypot(d.points[id]!.x - x, d.points[id]!.y - y) < 1e-6,
-  )!;
+  Object.keys(d.points).find((id) => Math.hypot(d.points[id]!.x - x, d.points[id]!.y - y) < 1e-6)!;
 const wallBetween = (d: Design, a: Point, b: Point) => {
   const ids = [pointAt(d, a.x, a.y), pointAt(d, b.x, b.y)];
   return Object.values(d.walls).find((w) => ids.includes(w.a) && ids.includes(w.b))!;

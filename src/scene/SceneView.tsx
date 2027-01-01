@@ -8,6 +8,7 @@ import { bounds } from '../model/geometry';
 import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
+import { Items, PlacementSurface } from './Items';
 import { Lighting } from './Lighting';
 import { Rooms } from './Rooms';
 import { Walls } from './Walls';
@@ -65,6 +66,8 @@ export function SceneView() {
         </mesh>
         <Rooms design={design} />
         <Walls design={design} />
+        <Items design={design} />
+        <PlacementSurface />
         <Framing extent={extent} request={`${design.id} ${empty} ${frame}`} />
       </Canvas>
 
@@ -98,7 +101,7 @@ function Framing({ extent, request }: { extent: ReturnType<typeof useExtent>; re
     const { x, y, radius } = extent;
     const vertical = Math.tan(((camera.fov / 2) * Math.PI) / 180);
     const halfAngle = Math.atan(vertical * Math.min(1, aspect));
-    const away = (Math.hypot(radius, 1.4) + 0.7) / Math.sin(halfAngle);
+    const away = (0.85 * (Math.hypot(radius, 1.4) + 0.7)) / Math.sin(halfAngle);
     const direction = [0.42, 0.95, 0.85];
     const k = away / Math.hypot(...direction);
     camera.position.set(x + direction[0]! * k, direction[1]! * k, y + direction[2]! * k);

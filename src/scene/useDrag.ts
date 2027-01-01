@@ -8,7 +8,7 @@ import { useEditor } from '../store/editor';
 interface Options {
   onStart: () => void;
   /** The plane the pointer moves on. */
-  plane: () => Plane;
+  plane: (grabbed: Vector3) => Plane;
   /** Computes the design from where the drag started and is now, on the plan. */
   change: (base: Design, from: Point, to: Point) => Design;
 }
@@ -34,7 +34,7 @@ export function useDrag({ onStart, plane, change }: Options) {
       if (e.button !== 0 || useEditor.getState().tool.type !== 'select') return;
       e.stopPropagation();
       onStart();
-      const surface = plane();
+      const surface = plane(e.point);
       const hit = e.ray.intersectPlane(surface, new Vector3());
       if (!hit) return;
       (e.target as Element).setPointerCapture(e.pointerId);

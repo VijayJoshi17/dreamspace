@@ -6,7 +6,7 @@ import { dot, sub, unit } from '../model/geometry';
 import { alongWall, updateOpening } from '../model/operations';
 import type { Design, Finish, Opening, Wall } from '../model/types';
 import { useEditor } from '../store/editor';
-import { FinishMaterial } from './FinishMaterial';
+import { materialFor } from './materials';
 import { BoxOutline } from './Outline';
 import { useDrag } from './useDrag';
 
@@ -52,13 +52,12 @@ export function OpeningMesh({
     },
   });
 
-  const onClick = (e: ThreeEvent<MouseEvent>) => e.stopPropagation();
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (useEditor.getState().tool.type === 'select') e.stopPropagation();
+  };
 
   const outline = (
-    <BoxOutline
-      position={[0, o.height / 2, 0]}
-      size={[o.width, o.height, wall.thickness + 0.05]}
-    />
+    <BoxOutline position={[0, o.height / 2, 0]} size={[o.width, o.height, wall.thickness + 0.05]} />
   );
   if (ghost) {
     return (
@@ -77,9 +76,8 @@ export function OpeningMesh({
 
 function Block({ at, size, finish }: { at: Triple; size: Triple; finish: Finish }) {
   return (
-    <mesh position={at} castShadow receiveShadow>
+    <mesh position={at} material={materialFor(finish)} castShadow receiveShadow>
       <boxGeometry args={size} />
-      <FinishMaterial finish={finish} />
     </mesh>
   );
 }
@@ -259,7 +257,11 @@ function OpeningParts({ opening: o, thickness }: { opening: Opening; thickness: 
       ))}
       <Block at={[0, height - FRAME / 2, 0]} size={[inner, FRAME, depth]} finish={frame} />
       {isWindow && (
-        <Block at={[0, FRAME / 2, 0]} size={[width + 0.06, FRAME * 0.7, depth + 0.1]} finish={frame} />
+        <Block
+          at={[0, FRAME / 2, 0]}
+          size={[width + 0.06, FRAME * 0.7, depth + 0.1]}
+          finish={frame}
+        />
       )}
       {content}
     </>

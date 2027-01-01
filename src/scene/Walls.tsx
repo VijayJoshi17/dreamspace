@@ -8,7 +8,7 @@ import { openingAt, openingPreset } from '../catalog/openings';
 import { placeGhost } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
-import { FinishMaterial } from './FinishMaterial';
+import { materialFor } from './materials';
 import { useGeometry, WALL_LEFT, WALL_RIGHT, wallGeometry } from './geometry';
 import { OpeningMesh } from './OpeningMesh';
 import { Outline } from './Outline';
@@ -93,6 +93,8 @@ function WallMesh({ design, wall, outline, openings, outside }: Props) {
   const onPointerOut = () => useEditor.getState().setGhost(null);
   const ghost = useEditor((s) => (s.ghost?.wall === wall.id ? s.ghost : null));
 
+  const rim = materialFor(RIM);
+  const rims = [rim, rim, rim];
   const selected = selection?.kind === 'wall' && selection.id === wall.id;
   const side = selected ? selection.side : undefined;
   return (
@@ -100,29 +102,20 @@ function WallMesh({ design, wall, outline, openings, outside }: Props) {
       <group ref={full}>
         <mesh
           geometry={geometry}
+          material={[materialFor(wall.left), materialFor(wall.right), rim]}
           castShadow
           receiveShadow
           onClick={onClick}
           onPointerMove={onPointerMove}
           onPointerOut={onPointerOut}
-        >
-          <FinishMaterial attach="material-0" finish={wall.left} />
-          <FinishMaterial attach="material-1" finish={wall.right} />
-          <FinishMaterial attach="material-2" finish={RIM} />
-        </mesh>
+        />
         {openings.map((o) => (
           <OpeningMesh key={o.id} design={design} wall={wall} opening={o} />
         ))}
-        {ghost && (
-          <OpeningMesh key="ghost" design={design} wall={wall} opening={ghost} ghost />
-        )}
+        {ghost && <OpeningMesh key="ghost" design={design} wall={wall} opening={ghost} ghost />}
       </group>
       <group ref={stub} visible={false}>
-        <mesh geometry={stubGeometry} receiveShadow onClick={onClick}>
-          <FinishMaterial attach="material-0" finish={RIM} />
-          <FinishMaterial attach="material-1" finish={RIM} />
-          <FinishMaterial attach="material-2" finish={RIM} />
-        </mesh>
+        <mesh geometry={stubGeometry} material={rims} receiveShadow onClick={onClick} />
       </group>
       {selected &&
         (['left', 'right'] as const)

@@ -207,7 +207,10 @@ function surfaceRing(design: Graph, ring: string[]): Point[] {
 /** Usable floor area in square metres, measured between wall surfaces. */
 export function floorArea(design: Graph, face: Face): number {
   const areas = [face.points, ...face.holes].map((r) => signedArea(surfaceRing(design, r)));
-  return Math.max(0, areas.reduce((sum, a) => sum + a, 0));
+  return Math.max(
+    0,
+    areas.reduce((sum, a) => sum + a, 0),
+  );
 }
 
 /** Each room with its face and the corner positions of its boundaries. */
