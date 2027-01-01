@@ -30,6 +30,10 @@ const CASES: [RoomKind, number, number, string[]][] = [
   ['bathroom', 2.8, 2.4, ['bathtub', 'toilet', 'vanity']],
   ['bathroom', 2, 1.9, ['toilet', 'vanity']],
   ['study', 3.4, 3, ['desk', 'office-chair', 'monitor', 'bookcase']],
+  ['kids', 4, 3.6, ['bunk-bed', 'wardrobe', 'cube-shelf', 'teddy']],
+  ['kids', 2.7, 2.8, ['single-bed', 'wardrobe']],
+  ['laundry', 2.8, 2, ['washer', 'dryer', 'utility-sink']],
+  ['laundry', 1.6, 1.8, ['washer', 'utility-sink']],
   ['hallway', 4, 1.9, ['chest', 'mirror']],
 ];
 
@@ -66,6 +70,11 @@ describe.each(CASES)('furnishing a %s of %s × %s m', (kind, width, depth, wante
     );
   });
 
+  test('windows are dressed', () => {
+    if (kind === 'hallway') return;
+    expect(types(after).some((t) => t === 'curtains' || t === 'roller-blind')).toBe(true);
+  });
+
   test('the door can be used', () => {
     const home = { ...emptyHome(), floors: [after] };
     const outside = { x: 0.8, y: depth + 0.6, floor: 0, feet: 0, heading: 0, pitch: 0 };
@@ -88,6 +97,8 @@ test('only the room itself is furnished', () => {
 test('rooms are recognised by name', () => {
   expect(roomKind('Master bedroom')).toBe('bedroom');
   expect(roomKind('Home office')).toBe('study');
+  expect(roomKind('Kids bedroom')).toBe('kids');
+  expect(roomKind('Utility room')).toBe('laundry');
   expect(roomKind('WC')).toBe('bathroom');
   expect(roomKind('Room 3')).toBeNull();
 });

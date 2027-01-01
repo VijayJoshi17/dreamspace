@@ -33,7 +33,7 @@ function isShown(object: Object3D | null): boolean {
 function Floors({ whole, light }: { whole: boolean; light: Daylight }) {
   const home = useDesign((s) => s.home);
   const design = useDesign((s) => s.design);
-  const cutaway = useEditor((s) => s.cutaway);
+  const cut = useEditor((s) => s.cutaway) && !whole;
   const current = home.floors.indexOf(design);
   const roof = home.roof ?? DEFAULT_ROOF;
   const top = home.floors.length - 1;
@@ -52,8 +52,8 @@ function Floors({ whole, light }: { whole: boolean; light: Daylight }) {
           closed={whole}
           ceilingHoles={above ? stairwells(floor, above, footprint) : []}
         />
-        <Walls design={floor} cutaway={cutaway && i === current && !whole} />
-        <Items design={floor} current={i === current} />
+        <Walls design={floor} cutaway={cut && i === current} />
+        <Items design={floor} current={i === current} cutaway={cut && i === current} />
         {whole && i === top && roof.type !== 'none' && <Roof design={floor} roof={roof} />}
         {i === current && <PlacementSurface />}
         {i === current && <Lamps design={floor} light={light} />}

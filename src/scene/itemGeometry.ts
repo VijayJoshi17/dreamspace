@@ -7,6 +7,7 @@ import {
   Matrix4,
   Quaternion,
   SphereGeometry,
+  TorusGeometry,
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -25,6 +26,11 @@ function partGeometry({ shape, size: [w, h, d], round = 0, taper = 1, at, turn }
       1,
       d,
     );
+  } else if (shape === 'ring') {
+    const tube = Math.min(h, w / 2) / 2;
+    geometry = new TorusGeometry(w / 2 - tube, tube, 10, 36)
+      .rotateX(Math.PI / 2)
+      .scale(1, 1, d / w);
   } else {
     geometry = new SphereGeometry(0.5, 24, 16).scale(w, h, d);
   }

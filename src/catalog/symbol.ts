@@ -23,7 +23,7 @@ function surface({ shape, size: [w, h, d], taper = 1 }: Part): Vec[] {
   }
   // Rings from bottom to top, with their relative radius.
   const rings =
-    shape === 'cylinder'
+    shape === 'cylinder' || shape === 'ring'
       ? [
           [-1, 1],
           [1, taper],

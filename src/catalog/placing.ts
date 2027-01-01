@@ -133,7 +133,7 @@ function alignSides(design: Design, item: Item, centre: Point, d: Point, toleran
   return Math.abs(slide) <= Math.max(0.1, tolerance) ? slide : 0;
 }
 
-function ceilingAt(design: Design, p: Point): number {
+export function ceilingAt(design: Design, p: Point): number {
   const { faces, sides } = topology(design);
   const room = roomShapes(design).find(
     ({ outer, holes }) => contains(outer, p) && !holes.some((h) => contains(h, p)),
@@ -149,8 +149,12 @@ function ceilingAt(design: Design, p: Point): number {
 
 function surfaceUnder(design: Design, item: Item): number {
   const tops = Object.values(design.items)
-    .filter((o) => o.id !== item.id && itemType(o.type)?.surface && contains(footprint(o), item))
-    .map((o) => o.elevation + o.height);
+    .filter((o) => o.id !== item.id && contains(footprint(o), item))
+    .flatMap((o) => {
+      const type = itemType(o.type);
+      if (type?.seat) return o.elevation + (type.seat * o.height) / type.size[2];
+      return type?.surface ? o.elevation + o.height : [];
+    });
   return Math.max(0, ...tops);
 }
 

@@ -1,10 +1,11 @@
-import { useThree, type ThreeEvent } from '@react-three/fiber';
-import { memo, useEffect, useMemo } from 'react';
-import { Plane, Vector3 } from 'three';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { memo, useEffect, useMemo, useRef } from 'react';
+import { Plane, Vector3, type Group } from 'three';
 import { itemType, type ItemType } from '../catalog/furniture';
 import { materialOf } from '../catalog/materials';
-import { sub } from '../model/geometry';
-import type { Design, Item } from '../model/types';
+import { dot, project, rotate, sub } from '../model/geometry';
+import { topology } from '../model/topology';
+import type { Design, Item, Point } from '../model/types';
 import { dragItem, grabItem, placeGhostItem, previewItem, toggleItem } from '../store/actions';
 import { selectedItems, useEditor } from '../store/editor';
 import { itemGeometries } from './itemGeometry';
@@ -15,13 +16,39 @@ import { useDrag } from './useDrag';
 /** How near things have to be to snap to each other, in metres. */
 const REACH = 0.15;
 
-export function Items({ design, current }: { design: Design; current: boolean }) {
+/**
+ * For things on an outside wall, a point on that wall. They disappear together
+ * with it when the cutaway hides it.
+ */
+function outerWallBehind(design: Design, item: Item): Point | null {
+  const { sides } = topology(design);
+  const back = rotate({ x: 0, y: -item.depth / 2 }, item.rotation);
+  const p = { x: item.x + back.x, y: item.y + back.y };
+  const wall = Object.values(design.walls).find((w) => {
+    const hit = project(p, design.points[w.a]!, design.points[w.b]!);
+    return hit.distance < w.thickness / 2 + 0.05;
+  });
+  if (!wall) return null;
+  const { left, right } = sides[wall.id]!;
+  return (left === undefined) !== (right === undefined) ? p : null;
+}
+
+interface Props {
+  design: Design;
+  current: boolean;
+  cutaway: boolean;
+}
+
+export function Items({ design, current, cutaway }: Props) {
   const ghost = useEditor((s) => (current ? s.ghostItem : null));
   return (
     <>
       {Object.values(design.items).map((item) => {
         const type = itemType(item.type);
-        return type && <ItemMesh key={item.id} item={item} type={type} />;
+        const wall = cutaway && type?.mount === 'wall' ? outerWallBehind(design, item) : null;
+        return (
+          type && <ItemMesh key={item.id} item={item} type={type} wallX={wall?.x} wallY={wall?.y} />
+        );
       })}
       {ghost && itemType(ghost.type) && (
         <group position={[ghost.x, ghost.elevation, ghost.y]} rotation-y={-ghost.rotation}>
@@ -32,15 +59,30 @@ export function Items({ design, current }: { design: Design; current: boolean })
   );
 }
 
-const ItemMesh = memo(function ItemMesh({ item, type }: { item: Item; type: ItemType }) {
+interface ItemMeshProps {
+  item: Item;
+  type: ItemType;
+  wallX?: number;
+  wallY?: number;
+}
+
+const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY }: ItemMeshProps) {
+  const group = useRef<Group>(null);
   const selected = useEditor((s) => selectedItems(s.selection).includes(item.id));
   const drag = useDrag({
     onStart: (e) => (e.shiftKey ? toggleItem(item.id) : grabItem(item.id)),
     plane: (grabbed) => new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), grabbed),
     change: (base, from, to) => dragItem(base, item.id, sub(to, from), REACH),
   });
+  useFrame(({ camera }) => {
+    if (!group.current) return;
+    const towards = { x: camera.position.x - (wallX ?? 0), y: camera.position.z - (wallY ?? 0) };
+    const behind = wallX !== undefined && dot(towards, rotate({ x: 0, y: 1 }, item.rotation)) < 0;
+    group.current.visible = selected || !behind;
+  });
   return (
     <group
+      ref={group}
       position={[item.x, item.elevation, item.y]}
       rotation-y={-item.rotation}
       {...drag}

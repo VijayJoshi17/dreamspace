@@ -22,6 +22,7 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 
 **Furnish and decorate**
 
+- Choose from more than 260 pieces in 15 categories, from sofas, beds and kitchens to plants, pictures, curtains, pianos and garden furniture
 - Place furniture that settles against walls and on top of other things, then resize, turn and recolour it
 - Change the material and colour of every wall, floor and ceiling
 - Furnish a room with one click, and apply one of five styles to a room or the whole home

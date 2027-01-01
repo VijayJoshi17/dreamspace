@@ -15,22 +15,26 @@ import { edit, roomWalls } from '../model/operations';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import type { Design, Item, Opening, Point } from '../model/types';
 import { itemType } from './furniture';
-import { createItem, footprint, placeItem } from './placing';
+import { ceilingAt, createItem, footprint, placeItem } from './placing';
 
 export const ROOM_KINDS = {
   living: 'Living room',
   bedroom: 'Bedroom',
+  kids: 'Child’s room',
   kitchen: 'Kitchen',
   dining: 'Dining room',
   bathroom: 'Bathroom',
+  laundry: 'Laundry',
   study: 'Study',
   hallway: 'Hallway',
 } as const;
 export type RoomKind = keyof typeof ROOM_KINDS;
 
 const NAMES: [RegExp, RoomKind][] = [
+  [/kid|child|nursery|play|teen/i, 'kids'],
+  [/laundry|utility/i, 'laundry'],
   [/bath|shower|toilet|\bwc\b|en.?suite/i, 'bathroom'],
-  [/bed|nursery|guest/i, 'bedroom'],
+  [/bed|guest/i, 'bedroom'],
   [/kitchen/i, 'kitchen'],
   [/dining/i, 'dining'],
   [/study|office|work/i, 'study'],
@@ -53,7 +57,7 @@ interface Side {
   /** Into the room. */
   normal: Point;
   length: number;
-  windows: { from: number; to: number; sill: number }[];
+  windows: { from: number; to: number; sill: number; top: number }[];
 }
 
 interface WallOptions {
@@ -121,7 +125,7 @@ class Planner {
       const openings = Object.values(design.openings).filter((o) => o.wall === wall.id);
       const span = (o: Opening) => {
         const s = dot(sub(add(a, scale(along, o.at)), from), along);
-        return { from: s - o.width / 2, to: s + o.width / 2, sill: o.sill };
+        return { from: s - o.width / 2, to: s + o.width / 2, sill: o.sill, top: o.sill + o.height };
       };
       this.sides.push({
         from,
@@ -236,10 +240,49 @@ class Planner {
     return free ? this.add(id, at) : null;
   }
 
-  on(anchor: Item | null | undefined, id: string, x = 0, y = 0): void {
+  /** Puts something on top of another thing, or on its seat. */
+  on(anchor: Item | null | undefined, id: string, x = 0, y = 0, size: Partial<Item> = {}): void {
     if (!anchor) return;
+    const type = itemType(anchor.type)!;
+    const top = type.seat ? (type.seat * anchor.height) / type.size[2] : anchor.height;
     const at = add(anchor, rotate({ x, y }, anchor.rotation));
-    this.add(id, { ...at, rotation: anchor.rotation }, anchor.elevation + anchor.height);
+    const item = this.add(id, { ...at, rotation: anchor.rotation }, anchor.elevation + top);
+    Object.assign(item, size);
+  }
+
+  /** Hangs something on a free stretch of wall. */
+  mount(id: string, options: WallOptions = {}): void {
+    const type = itemType(id)!;
+    const [width, depth, height] = type.size;
+    const elevation = type.elevation ?? 1;
+    const place = this.findWall([width, depth, elevation + height], options);
+    if (place) this.add(id, place, elevation);
+  }
+
+  /** Curtains at every window, or a blind where something stands in their way. */
+  dressWindows(curtains = true): void {
+    const ceiling = ceilingAt(this.design, this.middle);
+    for (const side of this.sides) {
+      for (const w of side.windows) {
+        const middle = (w.from + w.to) / 2;
+        const spare = Math.min(w.from, side.length - w.to, 0.25);
+        const at = (depth: number): Place => ({
+          ...add(add(side.from, scale(side.along, middle)), scale(side.normal, depth / 2 + 0.005)),
+          rotation: facing(side.normal),
+        });
+        const width = w.to - w.from + spare * 2;
+        const depth = itemType('curtains')!.size[1];
+        const shape = box(at(depth), width, depth);
+        if (curtains && spare > 0.1 && !this.solids.some((s) => overlap(shape, s))) {
+          const item = this.add('curtains', at(depth), 0.02);
+          Object.assign(item, { width, height: Math.min(w.top + 0.2, ceiling - 0.05) - 0.02 });
+        } else {
+          const height = (w.top - w.sill) * 0.35;
+          const item = this.add('roller-blind', at(itemType('roller-blind')!.size[1]));
+          Object.assign(item, { width: w.to - w.from, height, elevation: w.top - height + 0.04 });
+        }
+      }
+    }
   }
 
   /** Hangs something on the wall behind a thing, unless there is a window. */
@@ -326,6 +369,38 @@ const TABLES = [
 ];
 
 const RECIPES: Record<RoomKind, (p: Planner) => void> = {
+  kids(p) {
+    const bed = p.wall(p.area > 9 ? ['bunk-bed', 'single-bed'] : 'single-bed', {
+      clear: 0.6,
+      score: cornered,
+    });
+    p.wall(['wardrobe', 'chest'], { clear: 0.6, score: farFrom(bed) });
+    const shelf = p.wall('cube-shelf', { clear: 0.6, score: centred });
+    p.on(shelf, 'teddy', -0.45);
+    p.on(shelf, 'globe', 0.4);
+    p.above(shelf, 'landscape', 1.6);
+    p.wall('toy-chest', { clear: 0.4, score: cornered });
+    const table = p.table([{ id: 'play-table', chairs: [], space: 0.25 }]);
+    if (table) p.near(table, 'round-rug', 0, 0);
+    p.dressWindows();
+    if (!table) p.hang('ceiling-light', p.middle);
+  },
+  laundry(p) {
+    const row = p.row(
+      [
+        ['washer', 'dryer', 'utility-sink', 'base-cabinet'],
+        ['washer', 'dryer', 'utility-sink'],
+        ['washer', 'utility-sink'],
+        ['laundry-tower'],
+      ],
+      { clear: 0.7, score: cornered },
+    );
+    if (row.length > 1) p.above(row[0], 'wall-cabinet', 1.5);
+    p.wall('ironing-board', { clear: 0.5, score: centred });
+    p.wall('laundry-basket', { clear: 0.2, score: cornered });
+    p.dressWindows(false);
+    p.hang('ceiling-light', p.middle);
+  },
   living(p) {
     const sofa = p.wall(p.area > 30 ? ['corner-sofa', 'sofa', 'loveseat'] : ['sofa', 'loveseat'], {
       clear: 1.7,
@@ -336,18 +411,28 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
       const shift = sofa.type === 'corner-sofa' ? -0.5 : 0;
       p.near(sofa, 'rug', shift, front + 0.65);
       const table = p.near(sofa, 'coffee-table', shift, front + 0.75);
-      p.on(table, 'vase', 0.25);
+      p.on(table, 'vase', 0.3);
+      p.on(table, 'book-stack', -0.2, 0.05);
+      if (sofa.type !== 'corner-sofa') {
+        for (const k of [-1, 1]) {
+          p.on(sofa, 'cushion-pair', k * (sofa.width / 2 - 0.58), 0.42 - sofa.depth / 2);
+        }
+      }
       const media = p.wall('tv-unit', { clear: 0.8, score: opposite(sofa) });
       p.on(media, 'tv');
+      p.on(media, 'trailing-plant', 0.72);
       if (!p.near(sofa, 'armchair', -1.75, front + 0.85, -Math.PI / 2)) {
         p.near(sofa, 'armchair', 1.75, front + 0.85, Math.PI / 2);
       }
       const side = sofa.width / 2 + 0.3;
       const back = 0.25 - sofa.depth / 2;
       if (!p.near(sofa, 'floor-lamp', side, back)) p.near(sofa, 'floor-lamp', -side, back);
-      p.above(sofa, 'picture', 1.35);
+      p.above(sofa, sofa.width > 2 ? 'triptych' : 'landscape', 1.3);
+      const end = -side - 0.05;
+      p.on(p.near(sofa, 'side-table', end, back), 'candles');
     }
     p.wall('bookcase', { clear: 0.7, score: farFrom(sofa) });
+    p.dressWindows();
     p.wall('plant', { clear: 0, score: cornered });
     p.hang('ceiling-light', p.middle);
   },
@@ -365,10 +450,14 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
         p.on(stand, 'table-lamp');
       }
       p.near(bed, 'rug', 0, bed.depth / 4);
-      p.above(bed, 'picture', 1.5);
+      p.above(bed, 'landscape', 1.5);
+      p.on(bed, 'bed-throw', 0, bed.depth * 0.26, { width: bed.width + 0.03 });
+      if (p.area > 14) p.near(bed, 'bed-bench', 0, bed.depth / 2 + 0.25);
     }
     const chest = p.wall('chest', { clear: 0.7, score: farFrom(bed) });
     p.above(chest, 'mirror', 1.2);
+    p.on(chest, 'flowers', 0.25);
+    p.dressWindows();
     p.wall('plant', { clear: 0, score: cornered });
     p.hang('ceiling-light', p.middle);
   },
@@ -391,16 +480,27 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
     );
     p.on(
       row.find((i) => i.type === 'base-cabinet'),
-      'small-plant',
-      0.35,
+      'herbs',
+      0.3,
+      -0.15,
     );
-    if (!p.table(TABLES)) p.hang('ceiling-light', p.middle);
+    const drawers = row.find((i) => i.type === 'drawer-cabinet');
+    p.on(drawers, 'kettle', 0.12, 0.05);
+    p.on(drawers, 'toaster', -0.1, -0.15);
+    const table = p.table(TABLES);
+    p.on(table, 'fruit-bowl');
+    p.dressWindows(false);
+    if (!table) p.hang('ceiling-light', p.middle);
   },
   dining(p) {
     const table = p.table(TABLES);
+    if (table?.type === 'dining-table') p.on(table, 'place-settings');
+    p.on(table, 'flowers');
     const board = p.wall('sideboard', { clear: 0.6, score: centred });
     p.on(board, 'vase', -0.5);
-    p.above(board, 'picture', 1.2);
+    p.on(board, 'candlesticks', 0.45);
+    p.above(board, 'triptych', 1.2);
+    p.dressWindows();
     p.wall('plant', { clear: 0, score: cornered });
     if (!table) p.hang('ceiling-light', p.middle);
   },
@@ -412,17 +512,25 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
     const basin = p.wall('vanity', { clear: 0.6, score: centred });
     p.above(basin, 'mirror', 1.25);
     p.wall('toilet', { clear: 0.5, score: farFrom(tub) });
+    if (tub) p.near(tub, 'bath-mat', 0, tub.depth / 2 + 0.3);
+    p.mount('towel-radiator', { clear: 0.4, score: cornered });
+    if (p.area > 5) p.wall('bathroom-shelf', { clear: 0.5, score: cornered });
+    p.dressWindows(false);
     p.hang('ceiling-light', p.middle);
   },
   study(p) {
     const desk = p.wall('desk', { clear: 1, score: centred });
     if (desk) {
       p.on(desk, 'monitor', 0, -0.15);
-      p.on(desk, 'table-lamp', 0.52, -0.1);
+      p.on(desk, 'keyboard', 0, 0.16);
+      p.on(desk, 'desk-lamp', -0.48, -0.15);
+      p.on(desk, 'desk-organiser', 0.5, -0.18);
+      p.above(desk, 'pinboard', 1.4);
       p.near(desk, 'office-chair', 0, 0.62, Math.PI);
     }
     p.wall('bookcase', { clear: 0.7, score: farFrom(desk) });
     p.wall(['loveseat', 'armchair'], { clear: 0.7, score: farFrom(desk) });
+    p.dressWindows();
     p.wall('plant', { clear: 0, score: cornered });
     p.hang('ceiling-light', p.middle);
   },
@@ -430,6 +538,8 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
     const chest = p.wall('chest', { clear: 0.8, score: centred });
     p.above(chest, 'mirror', 1.2);
     p.on(chest, 'vase', 0.3);
+    if (chest) p.near(chest, 'runner', 0, chest.depth / 2 + 0.5);
+    p.mount('wall-hooks', { clear: 0.5, score: cornered });
     p.wall('plant', { clear: 0.6, score: cornered });
     p.hang('ceiling-light', p.middle);
   },
