@@ -17,6 +17,10 @@ export function Hint() {
       : 'Click where the wall starts.';
   } else if (tool.type === 'room') {
     text = draft ? 'Click the opposite corner.' : 'Drag out a rectangle for the room.';
+  } else if (tool.type === 'measure') {
+    text = draft ? 'Click where to measure to.' : 'Click where to measure from.';
+  } else if (tool.type === 'label') {
+    text = 'Click where the text goes.';
   } else if (tool.type === 'opening') {
     text = 'Click a wall to place it. Esc to stop.';
   } else if (tool.type === 'item') {

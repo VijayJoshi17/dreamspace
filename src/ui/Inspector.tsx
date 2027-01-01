@@ -1,10 +1,12 @@
 import { Copy, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { itemType } from '../catalog/furniture';
 import { OPENINGS, openingPreset } from '../catalog/openings';
+import { distance } from '../model/geometry';
 import {
   patch,
   roomWallFinish,
+  setNote,
   setRoomWalls,
   setWallLength,
   updateOpening,
@@ -14,7 +16,7 @@ import {
 import { DEFAULT_ROOF } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
 import type { Roof, Side } from '../model/types';
-import { formatArea } from '../model/units';
+import { formatArea, formatLength } from '../model/units';
 import { deleteSelection, duplicateSelection, isSelectable, turnItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
@@ -56,6 +58,8 @@ export function Inspector() {
           <p className="hint">Drag to move it. Deleting it also removes the walls it joins.</p>
         </Panel>
       );
+    case 'note':
+      return <NoteInspector key={selection.id} id={selection.id} />;
     case 'item':
       return <ItemInspector id={selection.id} />;
   }
@@ -368,6 +372,58 @@ function OpeningInspector({ id }: { id: string }) {
           set={(d, frame) => updateOpening(d, id, { frame })}
         />
       )}
+    </Panel>
+  );
+}
+
+const TEXT_SIZES = { Small: 0.16, Medium: 0.25, Large: 0.45 };
+
+function NoteInspector({ id }: { id: string }) {
+  const note = useDesign((s) => s.design.notes[id]!);
+  const apply = useDesign((s) => s.apply);
+  const units = useEditor((s) => s.units);
+  const field = useRef<HTMLInputElement>(null);
+  // The click that places a text takes the focus once it is done.
+  useEffect(() => {
+    const timer = setTimeout(() => field.current?.select(), 50);
+    return () => clearTimeout(timer);
+  }, []);
+  if (note.kind === 'dimension') {
+    return (
+      <Panel title="Dimension" removable>
+        <dl className="facts">
+          <dt>Length</dt>
+          <dd>{formatLength(distance(note.a, note.b), units)}</dd>
+        </dl>
+      </Panel>
+    );
+  }
+  return (
+    <Panel title="Text" removable>
+      <input
+        ref={field}
+        aria-label="Text"
+        maxLength={200}
+        defaultValue={note.text}
+        onBlur={(e) => {
+          const text = e.target.value.trim();
+          if (text && text !== note.text) apply((d) => setNote(d, { ...note, text }));
+          else e.target.value = note.text;
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      <div className="segmented" role="group" aria-label="Text size">
+        {Object.entries(TEXT_SIZES).map(([name, size]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={note.size === size}
+            onClick={() => apply((d) => setNote(d, { ...note, size }))}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
     </Panel>
   );
 }

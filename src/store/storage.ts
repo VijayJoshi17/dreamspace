@@ -46,6 +46,8 @@ export async function listHomes(): Promise<SavedHome[]> {
     const request = store.getAll() as IDBRequest<SavedHome[]>;
     request.onsuccess = () => result(request.result);
   });
+  // Homes from before floors had notes.
+  for (const { home } of homes) for (const floor of home.floors) floor.notes ??= {};
   return homes.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 

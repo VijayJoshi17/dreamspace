@@ -1,6 +1,14 @@
 import { duplicateItem, placeItem } from '../catalog/placing';
-import { addOpening, edit, patch, remove, removePoint, removeWall } from '../model/operations';
-import type { Design, Item, Point } from '../model/types';
+import {
+  addOpening,
+  edit,
+  patch,
+  remove,
+  removePoint,
+  removeWall,
+  setNote,
+} from '../model/operations';
+import type { Design, Item, Note, Point } from '../model/types';
 import { useDesign } from './design';
 import { useEditor, type Selection } from './editor';
 
@@ -10,6 +18,7 @@ const TABLE = {
   room: 'rooms',
   opening: 'openings',
   item: 'items',
+  note: 'notes',
 } as const;
 
 /** Whether the selected thing still exists, for example after an undo. */
@@ -22,7 +31,7 @@ export function deleteSelection() {
   useDesign.getState().apply((d) => {
     if (kind === 'wall') return removeWall(d, id);
     if (kind === 'point') return removePoint(d, id);
-    return remove(d, kind === 'item' ? 'items' : 'openings', id);
+    return remove(d, TABLE[kind], id);
   });
   select(null);
 }
@@ -100,6 +109,14 @@ export function duplicateSelection() {
   const copy = duplicateItem(item);
   useDesign.getState().apply(addItem(copy));
   select({ kind: 'item', id: copy.id });
+}
+
+/** Adds a dimension or a text and selects it. */
+export function addNote(note: Note) {
+  useDesign.getState().apply((d) => setNote(d, note));
+  const { setTool, select } = useEditor.getState();
+  setTool({ type: 'select' });
+  select({ kind: 'note', id: note.id });
 }
 
 /** The most pixels a traced picture keeps along either side. */

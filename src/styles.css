@@ -250,6 +250,8 @@ input {
   user-select: none;
 }
 
+.tool-measure,
+.tool-label,
 .tool-trace,
 .tool-wall,
 .tool-room,
@@ -1135,4 +1137,48 @@ dialog::backdrop {
 
 .slider input {
   accent-color: var(--accent);
+}
+
+/* Notes ------------------------------------------------------------------- */
+
+.plan-dimension.quiet rect {
+  fill: rgb(255 255 255 / 92%);
+}
+
+.plan-dimension.quiet text {
+  fill: var(--ink);
+}
+
+.plan-note line {
+  stroke: var(--ink);
+  stroke-width: 1.25;
+}
+
+.plan-note line.grip {
+  stroke: transparent;
+  stroke-width: 14;
+}
+
+.plan-note.selected line:not(.grip) {
+  stroke: var(--accent);
+}
+
+.plan-text {
+  fill: var(--ink);
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.plan-note.selected .plan-text {
+  fill: var(--accent);
+}
+
+.tool-select .plan-note {
+  cursor: move;
+}
+
+.zoom-controls button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
 }
