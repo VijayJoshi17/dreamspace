@@ -1,0 +1,162 @@
+import { Fragment } from 'react';
+import { itemType } from '../catalog/furniture';
+import { finishColor, lighten } from '../catalog/materials';
+import { footprint } from '../catalog/placing';
+import { bounds, distance, labelPoint } from '../model/geometry';
+import { wallLength } from '../model/operations';
+import { floorArea, roomShapes, wallPolygon } from '../model/topology';
+import type { Design, Point } from '../model/types';
+import { formatArea, formatLength, type Units } from '../model/units';
+import { PlanItem } from './PlanItem';
+import { PlanOpening } from './PlanOpening';
+
+const INK = '#1b2a33';
+const MUTED = '#5a6a73';
+/** Space around the home, in metres. */
+const MARGIN = 0.7;
+
+// Everything a drawing needs when it leaves the app, with lines in metres.
+const STYLE = `
+text { font-family: 'Instrument Sans Variable', 'Instrument Sans', Helvetica, Arial, sans-serif; fill: ${INK}; text-anchor: middle; dominant-baseline: central }
+.plan-item { stroke: ${MUTED}; stroke-width: .012 }
+.plan-item .footprint { fill: none; stroke: none }
+.plan-opening { fill: none; stroke: ${INK}; stroke-width: .015 }
+.plan-opening rect { fill: #fff }
+.plan-opening .leaf { stroke-width: .035 }
+.plan-opening .swing { stroke-dasharray: .05 .05 }
+.halo { paint-order: stroke; stroke: #fff; stroke-opacity: .85; stroke-width: .05; stroke-linejoin: round }
+.dimension text { font-size: .17px; fill: ${MUTED} }
+.dimension line { stroke: ${MUTED}; stroke-width: .012 }
+`;
+
+const path = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L')}Z`;
+
+/** The part of the plan that a drawing covers, in metres. */
+export function sheetBounds(design: Design) {
+  const box = bounds([
+    ...Object.values(design.points),
+    ...Object.values(design.items).flatMap(footprint),
+    ...Object.values(design.notes).flatMap((n) => (n.kind === 'label' ? [n] : [n.a, n.b])),
+  ]);
+  if (!box) return null;
+  return {
+    x: box.minX - MARGIN,
+    y: box.minY - MARGIN,
+    width: box.maxX - box.minX + MARGIN * 2,
+    height: box.maxY - box.minY + MARGIN * 2,
+  };
+}
+
+interface Props {
+  design: Design;
+  units: Units;
+  /** Size on paper or on screen, such as `120mm`. */
+  width: string;
+  height: string;
+}
+
+/** A complete drawing of one floor that does not depend on the app. */
+export function PlanSheet({ design, units, width, height }: Props) {
+  const box = sheetBounds(design);
+  if (!box) return null;
+  const items = Object.values(design.items)
+    .filter((i) => itemType(i.type))
+    .sort((i, j) => i.elevation + i.height - (j.elevation + j.height));
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={width}
+      height={height}
+      viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+    >
+      <style>{STYLE}</style>
+      <rect {...box} fill="#fff" />
+      {roomShapes(design).map(({ room, outer, holes }) => (
+        <path
+          key={room.id}
+          d={[outer, ...holes].map(path).join('')}
+          fill={lighten(finishColor(room.floor), 0.22)}
+          fillRule="evenodd"
+        />
+      ))}
+      {items.map((item) => (
+        <PlanItem key={item.id} item={item} className="" />
+      ))}
+      {Object.values(design.walls).map((w) => (
+        <path
+          key={w.id}
+          d={path(wallPolygon(design, w))}
+          fill={INK}
+          stroke={INK}
+          strokeWidth={0.01}
+        />
+      ))}
+      {Object.values(design.openings).map((o) => (
+        <PlanOpening key={o.id} design={design} opening={o} className="" />
+      ))}
+      {roomShapes(design).map(({ room, face, outer, holes }) => {
+        const p = labelPoint(outer, holes);
+        return (
+          <g key={room.id} className="halo">
+            <text x={p.x} y={p.y - 0.11} fontSize={0.21} fontWeight={600}>
+              {room.name}
+            </text>
+            <text x={p.x} y={p.y + 0.13} fontSize={0.17}>
+              {formatArea(floorArea(design, face), units)}
+            </text>
+          </g>
+        );
+      })}
+      <g className="dimension halo">
+        {Object.values(design.walls).map((w) => {
+          const [a, b] = [design.points[w.a]!, design.points[w.b]!];
+          if (distance(a, b) < 0.6) return null;
+          return (
+            <Length
+              key={w.id}
+              a={a}
+              b={b}
+              gap={w.thickness / 2 + 0.12}
+              text={formatLength(wallLength(design, w), units)}
+            />
+          );
+        })}
+      </g>
+      {Object.values(design.notes).map((note) =>
+        note.kind === 'label' ? (
+          <text key={note.id} x={note.x} y={note.y} fontSize={note.size} fontWeight={600}>
+            {note.text}
+          </text>
+        ) : (
+          <Fragment key={note.id}>
+            <g className="dimension">
+              <line x1={note.a.x} y1={note.a.y} x2={note.b.x} y2={note.b.y} />
+            </g>
+            <g className="dimension halo">
+              <Length
+                a={note.a}
+                b={note.b}
+                gap={0.12}
+                text={formatLength(distance(note.a, note.b), units)}
+              />
+            </g>
+          </Fragment>
+        ),
+      )}
+    </svg>
+  );
+}
+
+/** A length written along a line, readable from below or from the right. */
+function Length({ a, b, gap, text }: { a: Point; b: Point; gap: number; text: string }) {
+  let angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  if (angle > 89.9 || angle <= -90.1) angle += 180;
+  return (
+    <text
+      transform={`translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2}) rotate(${angle}) translate(0 ${-gap})`}
+      stroke="none"
+    >
+      {text}
+    </text>
+  );
+}

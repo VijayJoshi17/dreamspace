@@ -1,7 +1,7 @@
 import { Maximize, Minus, Plus, RulerDimensionLine } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { footprint } from '../catalog/placing';
-import { finishColor } from '../catalog/materials';
+import { finishColor, lighten } from '../catalog/materials';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
 import { add, distance, labelPoint, rotate, scale, sub, unit } from '../model/geometry';
 import {
@@ -405,7 +405,7 @@ export function PlanView() {
               style={{
                 fill: isSelected('room', room.id)
                   ? undefined
-                  : `color-mix(in srgb, ${finishColor(room.floor)} 22%, white)`,
+                  : lighten(finishColor(room.floor), 0.22),
               }}
               fillRule="evenodd"
             />

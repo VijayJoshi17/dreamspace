@@ -57,7 +57,7 @@ interface EditorStore {
   line: [Point, Point] | null;
   panel: PanelName | null;
   /** A window that is open over the app. */
-  dialog: 'list' | null;
+  dialog: 'list' | 'export' | null;
   /** The door or window that a click would place, shown in both views. */
   ghost: Opening | null;
   /** The furniture that a click would place. */

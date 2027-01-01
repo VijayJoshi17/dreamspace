@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [react()],
   // three.js alone is larger than the default warning threshold.
   build: { chunkSizeWarningLimit: 1600 },
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.{ts,tsx}'] },
 });

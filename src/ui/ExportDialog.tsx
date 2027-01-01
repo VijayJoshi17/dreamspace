@@ -1,0 +1,178 @@
+import {
+  Box,
+  FileDown,
+  Image as ImageIcon,
+  PenTool,
+  Printer,
+  Rotate3d,
+  SquareDashedBottom,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { RootState } from '@react-three/fiber';
+import { planPicture, planSvg, printPlans } from '../plan/exportPlan';
+import { useDesign } from '../store/design';
+import { useEditor } from '../store/editor';
+import { enterHome, leaveHome, useWalk } from '../store/walk';
+import { Dialog } from './Dialog';
+import { download } from './download';
+
+interface Option {
+  name: string;
+  detail: string;
+  icon: LucideIcon;
+  run: () => void | Promise<void>;
+}
+
+const now = () => {
+  const { home, design } = useDesign.getState();
+  return { home, design, units: useEditor.getState().units };
+};
+
+/** Runs something with the 3D view, which is only loaded when it is needed. */
+async function inScene(run: (state: RootState) => Promise<Blob>, suffix: string) {
+  const { readyStage } = await import('../scene/stage');
+  download(await run(await readyStage()), now().home.name, suffix);
+}
+
+const OPTIONS: Option[] = [
+  {
+    name: 'Design file',
+    detail: 'To keep as a backup or open on another computer',
+    icon: FileDown,
+    run: () => {
+      const { home } = now();
+      download(JSON.stringify(home), home.name, '.dreamspace.json');
+    },
+  },
+  {
+    name: 'Picture of the 3D view',
+    detail: 'As it is shown now, in 4K',
+    icon: ImageIcon,
+    run: async () => {
+      const { takePicture } = await import('../scene/capture');
+      await inScene(takePicture, '.png');
+    },
+  },
+  {
+    name: '360° panorama',
+    detail: 'From where you stand on a walk, or the largest room',
+    icon: Rotate3d,
+    run: async () => {
+      const { takePanorama } = await import('../scene/capture');
+      const { readyStage, settle } = await import('../scene/stage');
+      await readyStage();
+      const walking = useWalk.getState().walker !== null;
+      if (!walking) enterHome();
+      try {
+        await settle();
+        await inScene(takePanorama, ' 360.jpg');
+      } finally {
+        if (!walking) leaveHome();
+      }
+    },
+  },
+  {
+    name: 'Print the plan',
+    detail: 'To scale, one floor on each page',
+    icon: Printer,
+    run: () => {
+      const { home, units } = now();
+      printPlans(home, units);
+    },
+  },
+  {
+    name: 'Plan as a picture',
+    detail: 'The floor you are working on',
+    icon: SquareDashedBottom,
+    run: async () => {
+      const { home, design, units } = now();
+      download(await planPicture(design, units), home.name, ` ${design.name}.png`);
+    },
+  },
+  {
+    name: 'Plan as a drawing',
+    detail: 'SVG for drawing programs',
+    icon: PenTool,
+    run: () => {
+      const { home, design, units } = now();
+      const svg = new Blob([planSvg(design, units)], { type: 'image/svg+xml' });
+      download(svg, home.name, ` ${design.name}.svg`);
+    },
+  },
+  {
+    name: '3D model',
+    detail: 'glTF for Blender, game engines and other 3D programs',
+    icon: Box,
+    run: async () => {
+      const { exportModel } = await import('../scene/capture');
+      const { readyStage, settle } = await import('../scene/stage');
+      await readyStage();
+      const { exterior, setExterior } = useEditor.getState();
+      // All floors, with nothing cut away.
+      setExterior(true);
+      try {
+        await settle();
+        await inScene(exportModel, '.glb');
+      } finally {
+        setExterior(exterior);
+      }
+    },
+  },
+];
+
+export function ExportDialog() {
+  const open = useEditor((s) => s.dialog === 'export');
+  const setDialog = useEditor((s) => s.setDialog);
+  return (
+    <Dialog open={open} title="Save and export" onClose={() => setDialog(null)}>
+      <Options />
+    </Dialog>
+  );
+}
+
+function Options() {
+  const empty = useDesign((s) => s.home.floors.every((f) => Object.keys(f.walls).length === 0));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async ({ name, run }: Option) => {
+    setBusy(name);
+    setError(null);
+    try {
+      await run();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(null);
+  };
+
+  return (
+    <>
+      <ul className="options">
+        {OPTIONS.map((option, i) => {
+          const { name, detail, icon: Icon } = option;
+          return (
+            <li key={name}>
+              <button
+                type="button"
+                disabled={busy !== null || (empty && i > 0)}
+                aria-busy={busy === name}
+                onClick={() => start(option)}
+              >
+                <Icon size={20} />
+                <strong>{name}</strong>
+                <small>{busy === name ? 'One moment…' : detail}</small>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}

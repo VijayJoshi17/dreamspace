@@ -1,5 +1,5 @@
 import { itemType } from '../catalog/furniture';
-import { finishColor } from '../catalog/materials';
+import { finishColor, lighten } from '../catalog/materials';
 import { planSymbol } from '../catalog/symbol';
 import type { Item } from '../model/types';
 
@@ -21,7 +21,7 @@ export function PlanItem({ item, className }: { item: Item; className: string })
           key={i}
           d={d}
           // Lightened, so that lines and labels stay readable.
-          fill={`color-mix(in srgb, ${finishColor(item.finishes[slot] ?? type.slots[slot]!.finish)} 60%, white)`}
+          fill={lighten(finishColor(item.finishes[slot] ?? type.slots[slot]!.finish), 0.6)}
         />
       ))}
       <path className="footprint" d={`M${-width / 2} ${-depth / 2}h${width}v${depth}h${-width}Z`} />
