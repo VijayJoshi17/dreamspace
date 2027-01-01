@@ -3,6 +3,7 @@ import { PlanView } from './plan/PlanView';
 import { useEditor } from './store/editor';
 import { AccountDialog } from './ui/AccountDialog';
 import { Catalogue } from './ui/Catalogue';
+import { CompareDialog } from './ui/CompareDialog';
 import { ExportDialog } from './ui/ExportDialog';
 import { FloorSwitcher } from './ui/FloorSwitcher';
 import { Hint } from './ui/Hint';
@@ -28,6 +29,7 @@ export function App() {
       <AccountDialog />
       <ShoppingList />
       <ExportDialog />
+      <CompareDialog />
       <ShortcutsDialog />
       <Notice />
       <ToolRail />

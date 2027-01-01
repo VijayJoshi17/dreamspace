@@ -924,6 +924,10 @@ dialog {
   box-shadow: 0 20px 60px rgb(27 42 51 / 30%);
 }
 
+dialog.wide {
+  width: min(1120px, calc(100vw - 24px));
+}
+
 dialog.narrow {
   width: min(420px, calc(100vw - 24px));
 }
@@ -1542,6 +1546,84 @@ a.button {
   text-decoration: none;
 }
 
+/* Versions ---------------------------------------------------------------- */
+
+.versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.levels {
+  width: fit-content;
+  margin-top: 12px;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 12px;
+}
+
+.compare section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.compare select {
+  width: 100%;
+  font-weight: 600;
+}
+
+/* Only where the field is too short for it. */
+.compare .full-name {
+  display: none;
+}
+
+.sheet {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: min(360px, 42dvh);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.sheet img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px;
+  object-fit: contain;
+}
+
+.compare dl {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.compare dt,
+.compare small {
+  color: var(--muted);
+}
+
+.compare small {
+  display: block;
+  font-size: 12px;
+}
+
+.compare dd {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Ideas ------------------------------------------------------------------- */
 
 .ideas {
@@ -1866,6 +1948,28 @@ a.button {
   .costs-bar {
     margin: 0 -16px -16px;
     padding: 12px 16px;
+  }
+
+  .compare {
+    gap: 12px;
+  }
+
+  .compare dl {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .compare dd {
+    margin-bottom: 8px;
+  }
+
+  .compare .full-name {
+    display: block;
+    font-size: 12px;
+  }
+
+  .sheet {
+    height: 140px;
   }
 
   dialog .content {

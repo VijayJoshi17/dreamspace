@@ -59,6 +59,10 @@ compares furniture part by part so that chairs may stand under tables, and
 floods a grid of the floor to see which rooms can be reached. The templates and
 one-click furnishing have to pass it in the tests.
 
+### Versions: homes of their own
+A version is a complete home that remembers which one it came from. That keeps
+saving, syncing, sharing and undo as they are, and any two homes can be compared.
+
 ### State: Zustand with snapshot history
 Documents are immutable, so undo is a list of references. Dragging updates the
 document live but records a single history step.

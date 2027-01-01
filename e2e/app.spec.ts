@@ -134,6 +134,27 @@ test('a real product has its own price, link and budget', async ({ page }) => {
   await expect(page.getByText(/1,000\.00 left/)).toBeVisible();
 });
 
+test('try another version and compare the two', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Studio/ }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Homes' }).click();
+  await page.getByRole('button', { name: 'Try another version' }).click();
+  await expect(page.getByLabel('Name of this home')).toHaveValue('Studio – version 2');
+  const box = (await page.locator('.plan-item[data-id]').first().boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press('Delete');
+
+  await page.getByRole('button', { name: 'Homes' }).click();
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await expect(page.getByRole('img', { name: 'Plan of Studio', exact: true })).toBeVisible();
+  const original = page.getByRole('region', { name: 'Second home' });
+  await expect(original.getByText('Nothing', { exact: true })).toBeHidden();
+  await original.getByRole('button', { name: 'Open this one' }).click();
+  await expect(page.getByLabel('Name of this home')).toHaveValue('Studio');
+});
+
 test('the layout check finds a blocked door and solves it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Empty plan/ }).click();
