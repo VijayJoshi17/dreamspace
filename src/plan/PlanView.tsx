@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { add, distance, labelPoint, leftOf, lerp, scale, sub, unit } from '../model/geometry';
 import { addRectangle, addWalls, movePoints, moveWall, wallLength } from '../model/operations';
 import { snapPoint, snapWallShift, type Snap } from '../model/snap';
-import { floorArea, topology, wallPolygon } from '../model/topology';
+import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
 import { useDesign } from '../store/design';
@@ -205,13 +205,8 @@ export function PlanView() {
   const { x, y, scale: zoom } = viewport;
   const transform = `translate(${size.width / 2} ${size.height / 2}) scale(${zoom}) translate(${-x} ${-y})`;
   const isSelected = (kind: string, id: string) => selection?.kind === kind && selection.id === id;
-  const faces = topology(design).faces;
-  const rooms = Object.values(design.rooms).flatMap((room) => {
-    const face = faces.find((f) => f.points === room.points || sameRing(f.points, room.points));
-    if (!face) return [];
-    const ring = (ids: string[]) => ids.map((id) => design.points[id]!);
-    return [{ room, face, outer: ring(face.points), holes: face.holes.map(ring) }];
-  });
+  const rooms = roomShapes(design);
+  const { faces, sides } = topology(design);
 
   const labelled = Object.values(design.walls).filter(
     (w) =>
@@ -221,10 +216,7 @@ export function PlanView() {
       rooms.some(
         ({ room, face }) =>
           isSelected('room', room.id) &&
-          face.points.some((id, i) => {
-            const next = face.points[(i + 1) % face.points.length]!;
-            return (w.a === id && w.b === next) || (w.b === id && w.a === next);
-          }),
+          [sides[w.id]!.left, sides[w.id]!.right].includes(faces.indexOf(face)),
       ),
   );
 
@@ -360,9 +352,6 @@ export function PlanView() {
     </div>
   );
 }
-
-const sameRing = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((id, i) => id === b[i]);
 
 const ends = (p: Point, q: Point) => ({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
 

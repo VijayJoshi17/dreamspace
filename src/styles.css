@@ -385,3 +385,68 @@ input {
   translate: -50%;
   pointer-events: none;
 }
+
+/* View switch and 3D ------------------------------------------------------ */
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--ground);
+}
+
+.segmented button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(27 42 51 / 18%);
+  font-weight: 600;
+}
+
+.scene {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #e6ecee;
+}
+
+.plan + .scene {
+  border-left: 1px solid var(--line);
+}
+
+.scene canvas {
+  display: block;
+  touch-action: none;
+}
+
+.scene-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.scene-controls button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.scene-controls button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}

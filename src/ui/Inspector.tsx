@@ -1,7 +1,7 @@
 import { Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { patch, setWallLength, updateWall, wallLength } from '../model/operations';
-import { floorArea, topology } from '../model/topology';
+import { floorArea, roomShapes } from '../model/topology';
 import { formatArea } from '../model/units';
 import { deleteSelection, isSelectable } from '../store/actions';
 import { useDesign } from '../store/design';
@@ -116,7 +116,7 @@ function RoomInspector({ id }: { id: string }) {
   const apply = useDesign((s) => s.apply);
   const units = useEditor((s) => s.units);
   const room = design.rooms[id]!;
-  const face = topology(design).faces.find((f) => f.points.every((p, i) => p === room.points[i]));
+  const face = roomShapes(design).find((r) => r.room.id === id)?.face;
   return (
     <Panel title="Room">
       <div className="field">
