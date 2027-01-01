@@ -12,6 +12,7 @@ source confirmed it; a dash means it was not confirmed, not that it is missing.
 | Start from a plan image | Recognised by AI | DWG and images | DWG and images | As background | As background |
 | Dimensions and text | – | – | – | Yes | Yes |
 | Shopping list, quantities | – | Yes | Yes | – | Yes |
+| Own products with link, price and budget | – | – | – | – | Yes |
 | Walkthrough | Yes | Yes | Yes | Yes | Yes |
 | Time of day | – | – | – | Yes | Yes |
 | High-resolution pictures | Yes | Yes | Yes | Yes | Yes |

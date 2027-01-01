@@ -24,6 +24,7 @@ import { useWalk } from '../store/walk';
 import { FinishPicker } from './FinishPicker';
 import { Ideas } from './Ideas';
 import { LengthField, NumberField } from './NumberField';
+import { ProductFields } from './ProductFields';
 
 const ROOM_NAMES = [
   'Living room',
@@ -451,7 +452,7 @@ function ItemInspector({ id }: { id: string }) {
     />
   );
   return (
-    <Panel title={type?.name ?? 'Item'} removable>
+    <Panel title={item.product?.name ?? type?.name ?? 'Item'} removable>
       {size('width', 'Width')}
       {size('depth', 'Depth')}
       {size('height', 'Height')}
@@ -462,6 +463,7 @@ function ItemInspector({ id }: { id: string }) {
         onChange={(elevation) => change({ elevation })}
       />
       <ArrangeButtons />
+      <ProductFields key={id} item={item} />
       {type && (
         <Tabs
           key={item.type}

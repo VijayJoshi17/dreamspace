@@ -26,6 +26,7 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 - Place furniture that settles against walls and on top of other things, then resize, turn and recolour it
 - Change the material and colour of every wall, floor and ceiling
 - Furnish a room with one click, and apply one of five styles to a room or the whole home
+- Give a piece the name, size, price and shop link of a real product, or mark it as something you already have
 - Move whole rooms with everything in them, or several things together
 
 **Check that it works**
@@ -44,7 +45,7 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 - 4K pictures and 360° panoramas
 - Plans printed to scale, or as PNG or SVG
 - 3D models in glTF
-- A shopping list with quantities and your own prices, also as CSV
+- A shopping list with quantities, litres of paint, shop links and your own prices, measured against your budget, also as CSV
 - Design files, and links that contain a whole home
 
 Everything saves as you go, and every change can be undone. Press `?` in the app for the keyboard shortcuts.
