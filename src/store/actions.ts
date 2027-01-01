@@ -1,4 +1,5 @@
-import { duplicateItems, placeItem, shiftItems, turnItems } from '../catalog/placing';
+import { itemType } from '../catalog/furniture';
+import { createItem, duplicateItems, placeItem, shiftItems, turnItems } from '../catalog/placing';
 import {
   addOpening,
   edit,
@@ -8,10 +9,13 @@ import {
   removeWall,
   setNote,
 } from '../model/operations';
+import { contains, labelPoint } from '../model/geometry';
 import { GRID } from '../model/snap';
+import { floorArea, roomShapes } from '../model/topology';
 import type { Design, Item, Note, Point } from '../model/types';
 import { useDesign } from './design';
 import { selectedItems, useEditor, type Selection } from './editor';
+import { leaveHome, useWalk } from './walk';
 
 const TABLE = {
   wall: 'walls',
@@ -70,6 +74,40 @@ export function placeGhostItem(keep: boolean) {
   if (keep) return startPlacing(ghostItem.type);
   setTool({ type: 'select' });
   select({ kind: 'item', id: ghostItem.id });
+}
+
+/** Adds furniture without pointing at a place: in the selected room, or the largest. */
+export function addInRoom(type: string) {
+  const { selection } = useEditor.getState();
+  const { design, apply } = useDesign.getState();
+  const kind = itemType(type);
+  if (!kind) return;
+  const beside = design.items[selectedItems(selection)[0] ?? ''];
+  const rooms = roomShapes(design);
+  const room =
+    rooms.find((r) => selection?.kind === 'room' && r.room.id === selection.id) ??
+    rooms.find((r) => beside && contains(r.outer, beside)) ??
+    [...rooms].sort((a, b) => floorArea(design, b.face) - floorArea(design, a.face))[0];
+  const at = room ? labelPoint(room.outer, room.holes) : { x: 0, y: 0 };
+  const item = placeItem(design, createItem(kind), at, 0);
+  apply(addItem(item));
+  useEditor.getState().setTool({ type: 'select' });
+  useEditor.getState().select({ kind: 'item', id: item.id });
+}
+
+/** Selects the next or previous room, opening or piece of furniture on this floor. */
+export function selectNext(step: 1 | -1) {
+  const { design } = useDesign.getState();
+  const { selection, setTool, select } = useEditor.getState();
+  const all = (['room', 'item', 'opening', 'wall', 'note'] as const).flatMap((kind) =>
+    Object.keys(design[TABLE[kind]]).map((id) => ({ kind, id })),
+  );
+  if (all.length === 0) return;
+  const current = selection?.kind === 'items' ? selection.ids[0] : selection?.id;
+  const index = all.findIndex((s) => s.id === current);
+  const next = index < 0 ? (step > 0 ? 0 : all.length - 1) : index + step;
+  setTool({ type: 'select' });
+  select(all[(next + all.length) % all.length]!);
 }
 
 /** Moves an item as part of a drag, letting it settle against its surroundings. */
@@ -170,11 +208,12 @@ export async function addTrace(file: Blob) {
   useEditor.getState().setTool({ type: 'trace', mode: 'scale' });
 }
 
-/** Steps back one level: the drag, the line being drawn, the tool, the selection. */
+/** Steps back one level: the walk, the drag, the line being drawn, the tool, the selection. */
 export function escape() {
   const design = useDesign.getState();
   const editor = useEditor.getState();
-  if (design.base) design.cancel();
+  if (useWalk.getState().walker) leaveHome();
+  else if (design.base) design.cancel();
   else if (editor.draft) editor.setDraft(null);
   else if (editor.tool.type !== 'select') editor.setTool({ type: 'select' });
   else if (editor.selection) editor.select(null);

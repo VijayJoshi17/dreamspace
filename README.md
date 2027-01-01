@@ -1,3 +1,61 @@
 # Dreamspace
 
 An interactive 3D home design platform to visualise, customise, and personalise your dream spaces with furniture, colours, texture, and architectural elements.
+
+It runs entirely in the browser. There is no account, and your homes stay on your own computer.
+
+![A floor plan next to the same home in 3D](docs/images/split.webp)
+
+| Walk through it | See it from outside |
+| --- | --- |
+| ![Inside the living room at eye height](docs/images/walk.webp) | ![The whole house with a tiled roof](docs/images/roof.webp) |
+
+## What you can do
+
+**Build**
+
+- Draw rooms and walls in 2D, with snapping and exact lengths in metres or feet
+- Place doors and windows, and add floors and stairs
+- Choose a flat, gable or hip roof
+- Trace over a picture of an existing floor plan, set to its real scale
+- Measure, add text, and show the length of every wall
+
+**Furnish and decorate**
+
+- Place furniture that settles against walls and on top of other things, then resize, turn and recolour it
+- Change the material and colour of every wall, floor and ceiling
+- Furnish a room with one click, and apply one of five styles to a room or the whole home
+- Move whole rooms with everything in them, or several things together
+
+**Look around**
+
+- Edit in the plan and in 3D at the same time
+- Walk through the home at eye height, with doors that open
+- Change the time of day, and see the lamps come on in the evening
+
+**Take it with you**
+
+- 4K pictures and 360° panoramas
+- Plans printed to scale, or as PNG or SVG
+- 3D models in glTF
+- A shopping list with quantities and your own prices, also as CSV
+- Design files, and links that contain a whole home
+
+Everything saves as you go, and every change can be undone. Press `?` in the app for the keyboard shortcuts.
+
+## Develop
+
+You need Node.js 22 or newer.
+
+```sh
+npm install
+npm run dev      # start the app
+npm run check    # types, lint, unit tests and build
+npm run e2e      # browser tests; first run: npx playwright install chromium
+```
+
+`npm run build` writes a static site to `dist`, which any web server can host from any folder.
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code fits together
+- [docs/MARKET.md](docs/MARKET.md) compares Dreamspace with other home design tools
+- [CLAUDE.md](CLAUDE.md) holds the working agreements

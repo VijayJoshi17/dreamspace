@@ -5,21 +5,21 @@ source confirmed it; a dash means it was not confirmed, not that it is missing.
 
 | Capability | Planner 5D | Homestyler | Coohom | Sweet Home 3D | Dreamspace |
 | --- | --- | --- | --- | --- | --- |
-| 2D plan with live 3D | Yes | Yes | Yes | Yes | #4, #5 |
-| Furniture catalogue | Yes | Yes | Yes | Yes | #7 |
-| Materials and colours | Yes | Yes | Yes | Yes | #8 |
-| Several floors | – | Yes | – | Yes | #20 |
-| Start from a plan image | Recognised by AI | DWG and images | DWG and images | As background | #22, as background |
-| Dimensions and text | – | – | – | Yes | #23 |
-| Shopping list, quantities | – | Yes | Yes | – | #24 |
-| Walkthrough | Yes | Yes | Yes | Yes | #10 |
-| Time of day | – | – | – | Yes | #10 |
-| High-resolution pictures | Yes | Yes | Yes | Yes | #25 |
-| 360° panorama | Yes | Yes | Yes | – | #25 |
-| Plan as PDF or SVG | – | PDF, DWG | – | PDF, SVG | #25 |
-| 3D model export | – | – | – | OBJ | #25, glTF |
-| Assisted furnishing | AI | AI | – | – | #26, rule-based |
-| Sharing | – | – | Yes | – | #28, by link |
+| 2D plan with live 3D | Yes | Yes | Yes | Yes | Yes |
+| Furniture catalogue | Yes | Yes | Yes | Yes | Yes |
+| Materials and colours | Yes | Yes | Yes | Yes | Yes |
+| Several floors | – | Yes | – | Yes | Yes |
+| Start from a plan image | Recognised by AI | DWG and images | DWG and images | As background | As background |
+| Dimensions and text | – | – | – | Yes | Yes |
+| Shopping list, quantities | – | Yes | Yes | – | Yes |
+| Walkthrough | Yes | Yes | Yes | Yes | Yes |
+| Time of day | – | – | – | Yes | Yes |
+| High-resolution pictures | Yes | Yes | Yes | Yes | Yes |
+| 360° panorama | Yes | Yes | Yes | – | Yes |
+| Plan as PDF or SVG | – | PDF, DWG | – | PDF, SVG | Print to scale, SVG |
+| 3D model export | – | – | – | OBJ | glTF |
+| Assisted furnishing | AI | AI | – | – | Rule-based |
+| Sharing | – | – | Yes | – | By link |
 
 ## What reviewers complain about
 
@@ -29,7 +29,8 @@ These matter as much as the feature list:
   drawn from one document, and every change is saved at once.
 - **Finicky wall snapping.** Snapping is tested on its own, and exact lengths
   can be typed.
-- **No way to select, move or rotate several things.** #27.
+- **No way to select, move or rotate several things.** Furniture can be
+  selected and moved as a group, and rooms move with everything in them.
 - **Slow uploads and renders.** Everything is computed on the device.
 - **Trial billing and refunds.** No accounts.
 

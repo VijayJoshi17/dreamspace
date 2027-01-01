@@ -1,4 +1,4 @@
-import { Download, FolderOpen, ListChecks, Redo2, Undo2 } from 'lucide-react';
+import { Download, FolderOpen, Keyboard, ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useDesign } from '../store/design';
 import { useEditor, type View } from '../store/editor';
 import { useProjects } from '../store/projects';
@@ -23,7 +23,7 @@ export function TopBar() {
     <header className="topbar">
       <h1>Dreamspace</h1>
       <button type="button" className="button" onClick={() => setDialog(true)}>
-        <FolderOpen size={16} /> Homes
+        <FolderOpen size={16} /> <span>Homes</span>
       </button>
       <HomeName />
       <div className="group">
@@ -63,10 +63,19 @@ export function TopBar() {
       </div>
       <div className="spacer" />
       <button type="button" className="button" onClick={() => openDialog('list')}>
-        <ListChecks size={16} /> List
+        <ListChecks size={16} /> <span>List</span>
       </button>
       <button type="button" className="button" onClick={() => openDialog('export')}>
-        <Download size={16} /> Export
+        <Download size={16} /> <span>Export</span>
+      </button>
+      <button
+        type="button"
+        className="icon-button help"
+        aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts (?)"
+        onClick={() => openDialog('keys')}
+      >
+        <Keyboard size={18} />
       </button>
       <select
         aria-label="Units"

@@ -1,6 +1,13 @@
 import { useEffect } from 'react';
 import { GRID } from '../model/snap';
-import { deleteSelection, duplicateSelection, escape, nudgeItem, turnItem } from '../store/actions';
+import {
+  deleteSelection,
+  duplicateSelection,
+  escape,
+  nudgeItem,
+  selectNext,
+  turnItem,
+} from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 
@@ -19,7 +26,7 @@ export function useShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const { undo, redo } = useDesign.getState();
-      const { panel, setPanel, setTool, setView } = useEditor.getState();
+      const { panel, setDialog, setPanel, setTool, setView } = useEditor.getState();
       const key = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (key === 'z') (e.shiftKey ? redo : undo)();
@@ -35,6 +42,8 @@ export function useShortcuts() {
       else if (key === '1') setView('plan');
       else if (key === '2') setView('split');
       else if (key === '3') setView('3d');
+      else if (key === 'n') selectNext(e.shiftKey ? -1 : 1);
+      else if (key === '?') setDialog('keys');
       else if (key === 'f') setPanel(panel === 'furniture' ? null : 'furniture');
       else if (key === 'q' || key === 'e') {
         const step = e.shiftKey ? Math.PI / 2 : Math.PI / 12;

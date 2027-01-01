@@ -9,6 +9,7 @@ import { Inspector } from './ui/Inspector';
 import { Notice } from './ui/Notice';
 import { ProjectsDialog } from './ui/ProjectsDialog';
 import { ShoppingList } from './ui/ShoppingList';
+import { ShortcutsDialog } from './ui/ShortcutsDialog';
 import { ToolRail } from './ui/ToolRail';
 import { TopBar } from './ui/TopBar';
 import { useShortcuts } from './ui/useShortcuts';
@@ -25,6 +26,7 @@ export function App() {
       <ProjectsDialog />
       <ShoppingList />
       <ExportDialog />
+      <ShortcutsDialog />
       <Notice />
       <ToolRail />
       <Catalogue />
