@@ -28,6 +28,11 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 - Furnish a room with one click, and apply one of five styles to a room or the whole home
 - Move whole rooms with everything in them, or several things together
 
+**Check that it works**
+
+- Find doors that hit furniture, rooms that are cut off, and beds, kitchens and bathrooms without enough room around them
+- See every finding on the plan, updated while you move things
+
 **Look around**
 
 - Edit in the plan and in 3D at the same time

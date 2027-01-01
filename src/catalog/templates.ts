@@ -64,16 +64,16 @@ function studio(): Home {
     .room([0, 0, 7.2, 5], 'Studio', 'oak-planks', paint('#f2efe9'))
     .room([4.8, 0, 7.2, 2.1], 'Bathroom', 'small-tile', WHITE_TILE)
     .open('panel', 5.6, 4.9)
-    .open('panel', 5.4, 2, 'end')
+    .open('panel', 5.4, 2.2, 'end')
     .open('sliding', 0.1, 2.9)
     .open('picture', 2, 4.9)
-    .put('double-bed', 1.25, 1.05)
-    .put('nightstand', 2.35, 0.3)
-    .put('table-lamp', 2.35, 0.3)
+    .put('double-bed', 1.5, 1.05)
+    .put('nightstand', 2.6, 0.3)
+    .put('table-lamp', 2.6, 0.3)
     .put('wardrobe', 3.9, 0.4)
     .put('round-rug', 2, 3.6)
     .put('loveseat', 2, 4.5)
-    .put('round-coffee-table', 2, 3.4)
+    .put('round-coffee-table', 2, 3.2)
     .put('plant', 0.5, 4.4)
     .put('base-cabinet', 7, 3)
     .put('cooker', 7, 3.9)
@@ -84,8 +84,8 @@ function studio(): Home {
     .put('dining-chair', 4.2, 3.95)
     .put('shower', 6.6, 0.6)
     .put('toilet', 5.9, 0.4)
-    .put('vanity', 5.2, 0.9)
-    .put('mirror', 5, 0.9);
+    .put('vanity', 5.2, 1.15)
+    .put('mirror', 5, 1.15);
   return { ...home, floors: [d.floor] };
 }
 
@@ -129,9 +129,9 @@ function apartment(): Home {
     .put('king-bed', 1.9, 6.2)
     .put('wardrobe', 4.2, 7.3)
     .put('bathtub', 6.3, 7.3)
-    .put('toilet', 4.95, 6.9)
-    .put('vanity', 4.9, 5.95)
-    .put('mirror', 4.8, 5.95);
+    .put('toilet', 4.95, 6.4)
+    .put('vanity', 4.9, 5.6)
+    .put('mirror', 4.8, 5.6);
   return { ...home, floors: [d.floor] };
 }
 
@@ -141,8 +141,8 @@ function house(): Home {
     .room([0, 0, 5.6, 6], 'Living room', 'oak-planks', SAGE)
     .room([5.6, 0, 10.6, 4], 'Kitchen', 'tile')
     .room([5.6, 4, 10.6, 6], 'Hallway', 'oak-planks', CLAY)
-    .open('panel', 6.4, 5.9)
-    .open('double', 5.6, 4.9)
+    .open('panel', 6.4, 5.9, 'end')
+    .open('double', 5.5, 4.9)
     .open('passage', 6.5, 4.1)
     .open('picture', 2.6, 0.1)
     .open('tall', 0.1, 1.6)
@@ -157,7 +157,7 @@ function house(): Home {
     .put('picture', 2.6, 5.85)
     .put('bookcase', 0.8, 5.8)
     .put('floor-lamp', 4.9, 0.5)
-    .put('plant', 5, 5.4)
+    .put('plant', 5.2, 3.3)
     .put('base-cabinet', 6.3, 0.4)
     .put('sink-unit', 7.3, 0.4)
     .put('cooker', 8, 0.4)
@@ -190,7 +190,7 @@ function house(): Home {
     .put('nightstand', 3.7, 0.3)
     .put('table-lamp', 1.1, 0.3)
     .put('table-lamp', 3.7, 0.3)
-    .put('wardrobe', 4.1, 3.3)
+    .put('wardrobe', 3.7, 3.3)
     .put('bathtub', 1, 5.6)
     .put('toilet', 2.7, 4.2)
     .put('vanity', 2.7, 5.2)

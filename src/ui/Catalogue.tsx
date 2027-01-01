@@ -13,6 +13,7 @@ import { OPENINGS, type OpeningPreset } from '../catalog/openings';
 import { formatLength } from '../model/units';
 import { addInRoom } from '../store/actions';
 import { useEditor } from '../store/editor';
+import { CheckPanel } from './CheckPanel';
 import { TracePanel } from './TracePanel';
 import { useThumbnail } from './useThumbnail';
 
@@ -25,6 +26,13 @@ export function Catalogue() {
   }
   if (panel === 'windows') {
     return <OpeningPanel title="Windows" items={OPENINGS.filter((o) => o.kind === 'window')} />;
+  }
+  if (panel === 'check') {
+    return (
+      <CataloguePanel title="Layout check">
+        <CheckPanel />
+      </CataloguePanel>
+    );
   }
   if (panel === 'trace') {
     return (

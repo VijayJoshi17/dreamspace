@@ -25,7 +25,7 @@ export type Tool =
   | { type: 'item'; item: Item };
 
 /** The catalogue shown beside the tools. */
-export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace';
+export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace' | 'check';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -57,6 +57,8 @@ interface EditorStore {
   /** The line marked on the picture to set its scale. */
   line: [Point, Point] | null;
   panel: PanelName | null;
+  /** What the layout check is pointing at. */
+  issue: string | null;
   /** The part of the catalogue that is open, or null for the overview. */
   category: Category | null;
   /** A window that is open over the app. */
@@ -80,6 +82,7 @@ interface EditorStore {
   setLine: (line: [Point, Point] | null) => void;
   setDialog: (dialog: EditorStore['dialog']) => void;
   setPanel: (panel: PanelName | null) => void;
+  setIssue: (issue: string | null) => void;
   setCategory: (category: Category | null) => void;
   setGhost: (ghost: Opening | null) => void;
   setGhostItem: (item: Item | null) => void;
@@ -99,6 +102,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   draft: null,
   line: null,
   panel: null,
+  issue: null,
   category: null,
   dialog: null,
   ghost: null,
@@ -119,15 +123,17 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   },
   setTool: (tool) =>
     set({ tool, draft: null, line: null, ghost: null, ghostItem: null, selection: null }),
-  select: (selection) => set({ selection }),
+  select: (selection) => set({ selection, issue: null }),
   selectItems: (ids) =>
     set({
+      issue: null,
       selection:
         ids.length > 1 ? { kind: 'items', ids } : ids[0] ? { kind: 'item', id: ids[0] } : null,
     }),
   setDraft: (draft) => set({ draft }),
   setLine: (line) => set({ line, draft: null }),
   setDialog: (dialog) => set({ dialog }),
+  setIssue: (issue) => set({ issue }),
   setCategory: (category) => set({ category }),
   setPanel: (panel) =>
     set({ panel, tool: { type: 'select' }, draft: null, line: null, ghost: null, ghostItem: null }),

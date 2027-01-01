@@ -33,6 +33,7 @@ import {
 import { useDesign } from '../store/design';
 import { selectedItems, useEditor, type Selection } from '../store/editor';
 import { Dimension, ends } from './Dimension';
+import { PlanIssues } from './PlanIssues';
 import { PlanItem } from './PlanItem';
 import { PlanNote } from './PlanNote';
 import { PlanOpening } from './PlanOpening';
@@ -448,6 +449,7 @@ export function PlanView() {
               className={isSelected('opening', o.id) ? 'selected' : ''}
             />
           ))}
+          <PlanIssues />
           {ghost && <PlanOpening design={design} opening={ghost} className="ghost" />}
           {ghostItem && <PlanItem item={ghostItem} className="ghost" />}
         </g>

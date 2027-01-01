@@ -18,6 +18,7 @@ source confirmed it; a dash means it was not confirmed, not that it is missing.
 | 360° panorama | Yes | Yes | Yes | – | Yes |
 | Plan as PDF or SVG | – | PDF, DWG | – | PDF, SVG | Print to scale, SVG |
 | 3D model export | – | – | – | OBJ | glTF |
+| Warns about layout problems | – | – | – | – | Yes |
 | Assisted furnishing | AI | AI | – | – | Rule-based |
 | Sharing | – | – | Yes | – | By link |
 

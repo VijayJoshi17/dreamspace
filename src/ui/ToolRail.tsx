@@ -1,5 +1,6 @@
 import {
   Armchair,
+  ClipboardCheck,
   DoorOpen,
   Grid2x2,
   Image as ImageIcon,
@@ -24,6 +25,7 @@ const PANELS = [
   { name: 'doors', label: 'Doors', icon: DoorOpen },
   { name: 'windows', label: 'Windows', icon: Grid2x2 },
   { name: 'trace', label: 'Trace', icon: ImageIcon },
+  { name: 'check', label: 'Check', icon: ClipboardCheck },
 ] as const;
 
 export function ToolRail() {

@@ -26,13 +26,13 @@ const STRIDE = 0.08;
 /** How near a door opens by itself. */
 const DOOR_REACH = 1.3;
 
-interface Block extends Point {
+export interface Block extends Point {
   angle: number;
   width: number;
   depth: number;
 }
 
-const isPassage = (o: Opening) => o.kind !== 'window' && o.sill < 0.1 && o.height > 1.5;
+export const isPassage = (o: Opening) => o.kind !== 'window' && o.sill < 0.1 && o.height > 1.5;
 
 const cache = new WeakMap<Design, Block[]>();
 
@@ -40,6 +40,18 @@ const cache = new WeakMap<Design, Block[]>();
 function blocksOf(design: Design): Block[] {
   const known = cache.get(design);
   if (known) return known;
+  const blocks = wallBlocks(design);
+  for (const item of Object.values(design.items)) {
+    if (item.type === 'stairs' || itemType(item.type)?.passable) continue;
+    if (item.elevation > 1.8 || item.elevation + item.height < 0.2) continue;
+    blocks.push({ ...item, angle: item.rotation });
+  }
+  cache.set(design, blocks);
+  return blocks;
+}
+
+/** The walls of a floor, with gaps where people can walk through. */
+export function wallBlocks(design: Design): Block[] {
   const blocks: Block[] = [];
   for (const wall of Object.values(design.walls)) {
     const a = design.points[wall.a]!;
@@ -62,12 +74,6 @@ function blocksOf(design: Design): Block[] {
       if (gap) from = gap.at + gap.width / 2;
     }
   }
-  for (const item of Object.values(design.items)) {
-    if (item.type === 'stairs' || itemType(item.type)?.passable) continue;
-    if (item.elevation > 1.8 || item.elevation + item.height < 0.2) continue;
-    blocks.push({ ...item, angle: item.rotation });
-  }
-  cache.set(design, blocks);
   return blocks;
 }
 

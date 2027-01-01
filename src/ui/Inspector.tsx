@@ -43,6 +43,9 @@ export function Inspector() {
   const selection = useEditor((s) => s.selection);
   const exterior = useEditor((s) => s.exterior && s.view !== 'plan');
   const walking = useWalk((s) => s.walker !== null);
+  // Properties would cover what the layout check is pointing at.
+  const pointing = useEditor((s) => s.panel === 'check' && s.issue !== null);
+  if (pointing) return null;
   if (!selection || !isSelectable(design, selection)) {
     return exterior && !walking ? <RoofInspector /> : null;
   }

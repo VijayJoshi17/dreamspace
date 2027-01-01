@@ -110,3 +110,18 @@ export function labelPoint(outer: Point[], holes: Point[][] = []): Point {
   }
   return best;
 }
+
+/** Whether two convex shapes reach into each other by more than `slack`. */
+export function overlap(a: Point[], b: Point[], slack = 0.01): boolean {
+  for (const shape of [a, b]) {
+    for (let i = 0; i < shape.length; i++) {
+      const axis = unit(leftOf(sub(shape[(i + 1) % shape.length]!, shape[i]!)));
+      if (axis.x === 0 && axis.y === 0) continue;
+      const [p, q] = [a.map((c) => dot(c, axis)), b.map((c) => dot(c, axis))];
+      if (Math.max(...p) < Math.min(...q) + slack || Math.max(...q) < Math.min(...p) + slack) {
+        return false;
+      }
+    }
+  }
+  return true;
+}

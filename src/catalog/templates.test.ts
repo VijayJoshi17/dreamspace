@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { bounds, contains } from '../model/geometry';
 import { parseHome } from '../model/parse';
+import { checkFloor } from './check';
 import { roomShapes } from '../model/topology';
 import { itemType } from './furniture';
 import { footprint } from './placing';
@@ -12,6 +13,12 @@ describe.each(TEMPLATES.map((t) => [t.name, t] as const))('%s', (_, template) =>
   test('is a valid design', () => {
     const text = JSON.stringify(home);
     expect(parseHome(text)).toEqual(JSON.parse(text));
+  });
+
+  test('has nothing to complain about', () => {
+    for (const floor of home.floors) {
+      expect(checkFloor(home, floor).map((i) => i.title)).toEqual([]);
+    }
   });
 
   test('furniture stands inside rooms and not in each other', () => {

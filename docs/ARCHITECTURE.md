@@ -52,6 +52,13 @@ with a material slot. The same list draws the 3D model, the thumbnail and the
 plan symbol, so they cannot disagree. glTF models can be added later as another
 kind of entry.
 
+### Layout check: measured, not guessed
+`src/catalog/check.ts` is a pure function from a floor to a list of findings. It
+grows a strip in front of things until it meets something, sweeps door leaves,
+compares furniture part by part so that chairs may stand under tables, and
+floods a grid of the floor to see which rooms can be reached. The templates and
+one-click furnishing have to pass it in the tests.
+
 ### State: Zustand with snapshot history
 Documents are immutable, so undo is a list of references. Dragging updates the
 document live but records a single history step.
@@ -88,6 +95,7 @@ from [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0
 - Text is 12, 13, 14, 16 or 20 px, in weights 400, 500 and 600.
 - Corners are 8 px on controls, 12 px on cards and 16 px on floating panels.
 - The accent colour marks what is selected and where the focus is, nothing else.
+- Amber marks what the layout check found, and nothing else.
 - Icons are 16 px with a 1.5 px line, and 20 px in the tool rail.
 - Hovering fades in 150 ms. Layout never animates.
 
