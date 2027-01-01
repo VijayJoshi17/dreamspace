@@ -1,5 +1,6 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { footprint } from '../catalog/placing';
 import { finishColor } from '../catalog/materials';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
 import {
@@ -58,6 +59,8 @@ export function PlanView() {
   const svg = useRef<SVGSVGElement>(null);
   const { size, viewport, toPlan, toScreen, zoomAt, zoomBy, panBy, fit } = useViewport(svg);
   const design = useDesign((s) => s.design);
+  const homeId = useDesign((s) => s.home.id);
+  const below = useDesign((s) => s.home.floors[s.home.floors.indexOf(s.design) - 1]);
   const {
     tool,
     selection,
@@ -83,7 +86,7 @@ export function PlanView() {
   const ready = size.width > 0;
   useEffect(() => {
     if (ready) fit(Object.values(useDesign.getState().design.points));
-  }, [ready, design.id, fit]);
+  }, [ready, homeId, fit]);
 
   useEffect(() => setTyped(''), [draft, tool]);
   useEffect(() => setCursor(null), [tool]);
@@ -323,6 +326,18 @@ export function PlanView() {
               fillRule="evenodd"
             />
           ))}
+          {below && (
+            <g className="plan-below">
+              {Object.values(below.walls).map((w) => (
+                <path key={w.id} d={path(wallPolygon(below, w))} />
+              ))}
+              {Object.values(below.items)
+                .filter((i) => i.type === 'stairs')
+                .map((i) => (
+                  <path key={i.id} className="stairwell" d={path(footprint(i))} />
+                ))}
+            </g>
+          )}
           {Object.values(design.items)
             .sort((i, j) => i.elevation + i.height - (j.elevation + j.height))
             .map((item) => (
@@ -513,6 +528,9 @@ function Grid({
             />
           </pattern>
         ))}
+        <pattern id="stairwell" patternUnits="userSpaceOnUse" width={0.2} height={0.2}>
+          <path d="M0 0.2L0.2 0" stroke="#1b2a33" strokeOpacity={0.4} strokeWidth={0.015} />
+        </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#grid-0)" />
       <rect width="100%" height="100%" fill="url(#grid-1)" />

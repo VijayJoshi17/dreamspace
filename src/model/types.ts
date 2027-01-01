@@ -67,7 +67,6 @@ export const itemSchema = z.object({
 });
 
 export const designSchema = z.object({
-  version: z.literal(1),
   id,
   name: z.string().max(120),
   points: z.record(id, pointSchema),
@@ -77,11 +76,21 @@ export const designSchema = z.object({
   items: z.record(id, itemSchema),
 });
 
+export const homeSchema = z.object({
+  version: z.literal(1),
+  id,
+  name: z.string().max(120),
+  /** From the bottom up. */
+  floors: z.array(designSchema).min(1).max(20),
+});
+
 export type Finish = z.infer<typeof finishSchema>;
 export type Point = z.infer<typeof pointSchema>;
 export type Wall = z.infer<typeof wallSchema>;
 export type Opening = z.infer<typeof openingSchema>;
 export type Room = z.infer<typeof roomSchema>;
 export type Item = z.infer<typeof itemSchema>;
+/** One floor of a home: what the editor works on at a time. */
 export type Design = z.infer<typeof designSchema>;
+export type Home = z.infer<typeof homeSchema>;
 export type Side = 'left' | 'right';

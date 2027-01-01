@@ -801,3 +801,63 @@ input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Floors ------------------------------------------------------------------ */
+
+.floors {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.floors > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.floors > button:hover {
+  background: var(--hover);
+}
+
+.floors > button[aria-current='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.floors .edit {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+
+.floors .edit input {
+  width: 130px;
+}
+
+.plan-below {
+  pointer-events: none;
+}
+
+.plan-below path {
+  fill: rgb(27 42 51 / 9%);
+  stroke: rgb(27 42 51 / 35%);
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-below .stairwell {
+  fill: url(#stairwell);
+}

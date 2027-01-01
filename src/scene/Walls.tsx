@@ -2,6 +2,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group } from 'three';
 import { dot, leftOf, sub } from '../model/geometry';
+import { SLAB } from '../model/home';
 import { topology, type WallOutline } from '../model/topology';
 import type { Design, Opening, Side, Wall } from '../model/types';
 import { openingAt, openingPreset } from '../catalog/openings';
@@ -15,7 +16,7 @@ import { Outline } from './Outline';
 
 const STUB_HEIGHT = 0.06;
 
-export function Walls({ design }: { design: Design }) {
+export function Walls({ design, cutaway }: { design: Design; cutaway: boolean }) {
   const { outlines, sides } = topology(design);
   const openings = Object.values(design.openings);
   return Object.values(design.walls).map((wall) => {
@@ -27,6 +28,7 @@ export function Walls({ design }: { design: Design }) {
         design={design}
         wall={wall}
         outline={outlines[wall.id]!}
+        cutaway={cutaway}
         openings={openings.filter((o) => o.wall === wall.id)}
         outside={(left === undefined) !== (right === undefined) ? outside : null}
       />
@@ -38,17 +40,44 @@ interface Props {
   design: Design;
   wall: Wall;
   outline: WallOutline;
+  cutaway: boolean;
   openings: Opening[];
   /** The side facing away from the home, for walls that have one. */
   outside: Side | null;
 }
 
-function WallMesh({ design, wall, outline, openings, outside }: Props) {
+/** The edge of the structure between this floor and the one below. */
+export function SlabEdges({ design }: { design: Design }) {
+  const { outlines } = topology(design);
+  return Object.values(design.walls).map((wall) => (
+    <SlabEdge key={wall.id} design={design} wall={wall} outline={outlines[wall.id]!} />
+  ));
+}
+
+function SlabEdge({ design, wall, outline }: Pick<Props, 'design' | 'wall' | 'outline'>) {
+  const a = design.points[wall.a]!;
+  const b = design.points[wall.b]!;
+  const geometry = useGeometry(
+    () => wallGeometry(a, b, outline, SLAB),
+    [a, b, JSON.stringify(outline)],
+  );
+  const rim = materialFor(RIM);
+  return (
+    <mesh
+      geometry={geometry}
+      material={[rim, rim, rim]}
+      position={[0, -SLAB - 0.001, 0]}
+      castShadow
+      receiveShadow
+    />
+  );
+}
+
+function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) {
   const full = useRef<Group>(null);
   const stub = useRef<Group>(null);
   const selection = useEditor((s) => s.selection);
   const select = useEditor((s) => s.select);
-  const cutaway = useEditor((s) => s.cutaway);
   const a = design.points[wall.a]!;
   const b = design.points[wall.b]!;
 

@@ -15,8 +15,8 @@ import { useDrag } from './useDrag';
 /** How near things have to be to snap to each other, in metres. */
 const REACH = 0.15;
 
-export function Items({ design }: { design: Design }) {
-  const ghost = useEditor((s) => s.ghostItem);
+export function Items({ design, current }: { design: Design; current: boolean }) {
+  const ghost = useEditor((s) => (current ? s.ghostItem : null));
   return (
     <>
       {Object.values(design.items).map((item) => {

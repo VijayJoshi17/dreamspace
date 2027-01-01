@@ -12,10 +12,11 @@ import {
   updateOpening,
   wallLength,
 } from './operations';
-import { parseDesign } from './parse';
+import { addFloor, emptyHome, floorElevation, removeFloor, stairwells } from './home';
+import { parseHome } from './parse';
 import { floorArea, topology, wallPolygon } from './topology';
 import { signedArea } from './geometry';
-import type { Design, Opening, Point } from './types';
+import type { Design, Item, Opening, Point } from './types';
 
 const p = (x: number, y: number): Point => ({ x, y });
 const count = (o: object) => Object.keys(o).length;
@@ -185,22 +186,57 @@ describe('derived geometry', () => {
   });
 });
 
+describe('homes with several floors', () => {
+  const home = { ...emptyHome(), floors: [addWalls(square(), [p(2, 0), p(2, 4)])] };
+
+  test('a new floor starts from the outside walls below', () => {
+    const upper = addFloor(home).floors[1]!;
+    expect([count(upper.rooms), upper.name]).toEqual([1, 'First floor']);
+    expect(floorElevation(addFloor(home), 1)).toBeCloseTo(2.95);
+  });
+
+  test('the last floor cannot be removed', () => {
+    expect(removeFloor(home, home.floors[0]!.id)).toBe(home);
+    const two = addFloor(home);
+    expect(removeFloor(two, two.floors[0]!.id).floors).toEqual([two.floors[1]]);
+  });
+
+  test('stairs open the floor above only where they fit inside a room', () => {
+    const upper = addFloor(home).floors[1]!;
+    const withStairs = (x: number) => ({
+      ...home.floors[0]!,
+      items: { s: { id: 's', type: 'stairs', x, y: 2, width: 1, depth: 3 } as Item },
+    });
+    const box = (i: Item) => [
+      p(i.x - 0.5, 0.5),
+      p(i.x + 0.5, 0.5),
+      p(i.x + 0.5, 3.5),
+      p(i.x - 0.5, 3.5),
+    ];
+    expect(stairwells(withStairs(1), upper, box)).toHaveLength(1);
+    expect(stairwells(withStairs(0), upper, box)).toHaveLength(0);
+    expect(stairwells(undefined, upper, box)).toHaveLength(0);
+  });
+});
+
 describe('design files', () => {
-  test('a design survives being saved and read back', () => {
-    const d = addWalls(square(), [p(2, 0), p(2, 4)]);
-    expect(parseDesign(JSON.stringify(d))).toEqual(d);
+  const home = (floor: Design = square()) => ({ ...emptyHome(), floors: [floor] });
+
+  test('a home survives being saved and read back', () => {
+    const h = addFloor(home(addWalls(square(), [p(2, 0), p(2, 4)])));
+    expect(parseHome(JSON.stringify(h))).toEqual(h);
   });
 
   test.each([
     ['not json', '{'],
     ['another format', '{"version":1}'],
-    ['a wall without its point', JSON.stringify({ ...square(), points: {} })],
-    ['impossible numbers', JSON.stringify(square()).replace('"height":2.7', '"height":-1')],
+    ['a wall without its point', JSON.stringify(home({ ...square(), points: {} }))],
+    ['impossible numbers', JSON.stringify(home()).replace('"height":2.7', '"height":-1')],
   ])('%s is rejected', (_, text) => {
-    expect(() => parseDesign(text)).toThrow(/Dreamspace design|damaged/);
+    expect(() => parseHome(text)).toThrow(/Dreamspace design|damaged/);
   });
 
   test('a newer version is explained', () => {
-    expect(() => parseDesign('{"version":2}')).toThrow(/newer version/);
+    expect(() => parseHome('{"version":2}')).toThrow(/newer version/);
   });
 });

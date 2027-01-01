@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { PlanView } from './plan/PlanView';
 import { useEditor } from './store/editor';
 import { Catalogue } from './ui/Catalogue';
+import { FloorSwitcher } from './ui/FloorSwitcher';
 import { Hint } from './ui/Hint';
 import { Inspector } from './ui/Inspector';
 import { ToolRail } from './ui/ToolRail';
@@ -27,6 +28,7 @@ export function App() {
           </Suspense>
         )}
         <Hint />
+        <FloorSwitcher />
         <Inspector />
       </main>
     </div>

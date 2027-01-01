@@ -1,9 +1,14 @@
 import { beforeEach, expect, test } from 'vitest';
-import { addRectangle, emptyDesign, movePoints } from '../model/operations';
+import { addFloor, emptyHome } from '../model/home';
+import { addRectangle, movePoints } from '../model/operations';
 import { useDesign } from './design';
 
 const store = () => useDesign.getState();
-beforeEach(() => store().load(addRectangle(emptyDesign(), { x: 0, y: 0 }, { x: 4, y: 4 })));
+beforeEach(() => {
+  const home = emptyHome();
+  const floors = home.floors.map((f) => addRectangle(f, { x: 0, y: 0 }, { x: 4, y: 4 }));
+  store().load({ ...home, floors });
+});
 
 test('undo and redo walk through changes', () => {
   const first = store().design;
@@ -36,4 +41,21 @@ test('cancelling a drag restores the design without a history step', () => {
   store().cancel();
   expect(store().design).toBe(before);
   expect(store().past).toHaveLength(0);
+});
+
+test('undo returns to the floor that was changed', () => {
+  const ground = store().design;
+  store().applyHome(addFloor, (home) => home.floors.at(-1)!);
+  const upper = store().design;
+  expect(upper.id).not.toBe(ground.id);
+  store().apply((d) => addRectangle(d, { x: 4, y: 0 }, { x: 8, y: 4 }));
+  expect(store().home.floors[0]).toBe(ground);
+
+  store().goToFloor(ground.id);
+  expect(store().design).toBe(ground);
+  store().undo();
+  expect(store().design).toBe(upper);
+  store().undo();
+  expect(store().home.floors).toHaveLength(1);
+  expect(store().design).toBe(ground);
 });

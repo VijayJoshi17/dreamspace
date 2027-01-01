@@ -1,4 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber';
+import { contains } from '../model/geometry';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Point, Room } from '../model/types';
 import { useEditor } from '../store/editor';
@@ -6,7 +7,14 @@ import { materialFor } from './materials';
 import { surfaceGeometry, useGeometry } from './geometry';
 import { Outline } from './Outline';
 
-export function Rooms({ design }: { design: Design }) {
+interface Props {
+  design: Design;
+  /** Openings for stairs, in the floor and in the ceiling. */
+  floorHoles: Point[][];
+  ceilingHoles: Point[][];
+}
+
+export function Rooms({ design, floorHoles, ceilingHoles }: Props) {
   const { faces, sides } = topology(design);
   return roomShapes(design).map(({ room, face, outer, holes }) => {
     const index = faces.indexOf(face);
@@ -18,19 +26,33 @@ export function Rooms({ design }: { design: Design }) {
         key={room.id}
         room={room}
         rings={[outer, ...holes]}
+        floorHoles={floorHoles.filter((h) => contains(outer, h[0]!))}
+        ceilingHoles={ceilingHoles.filter((h) => h.every((p) => contains(outer, p)))}
         height={Math.min(...heights)}
       />
     );
   });
 }
 
-function RoomSurfaces({ room, rings, height }: { room: Room; rings: Point[][]; height: number }) {
+function RoomSurfaces({
+  room,
+  rings,
+  floorHoles,
+  ceilingHoles,
+  height,
+}: Omit<Props, 'design'> & { room: Room; rings: Point[][]; height: number }) {
   const selected = useEditor((s) => s.selection?.kind === 'room' && s.selection.id === room.id);
   const select = useEditor((s) => s.select);
   const shape = JSON.stringify(rings);
-  const floor = useGeometry(() => surfaceGeometry(rings, 0, true), [shape]);
+  const floor = useGeometry(
+    () => surfaceGeometry([...rings, ...floorHoles], 0, true),
+    [shape, JSON.stringify(floorHoles)],
+  );
   // Ceilings face down, so they are invisible from above.
-  const ceiling = useGeometry(() => surfaceGeometry(rings, height, false), [shape, height]);
+  const ceiling = useGeometry(
+    () => surfaceGeometry([...rings, ...ceilingHoles], height, false),
+    [shape, height, JSON.stringify(ceilingHoles)],
+  );
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 4 || useEditor.getState().tool.type !== 'select') return;
