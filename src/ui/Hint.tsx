@@ -1,12 +1,17 @@
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
+import { useWalk } from '../store/walk';
 
 /** One line on what to do next with the current tool. */
 export function Hint() {
   const { tool, draft } = useEditor();
   const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
+  const walking = useWalk((s) => s.walker !== null);
   let text: string | null = null;
-  if (tool.type === 'wall') {
+  if (walking) {
+    text =
+      'Drag to look around. Walk with W A S D or the arrow keys, Shift to hurry, Esc to leave.';
+  } else if (tool.type === 'wall') {
     text = draft
       ? 'Click to place the next corner, or type a length and press Enter. Esc to finish.'
       : 'Click where the wall starts.';

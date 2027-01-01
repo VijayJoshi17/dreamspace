@@ -1,7 +1,10 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { PMREMGenerator, type DirectionalLight } from 'three';
+import { PMREMGenerator, type DirectionalLight, type PointLight } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { itemType } from '../catalog/furniture';
+import type { Design } from '../model/types';
+import type { Daylight } from './daylight';
 
 interface Extent {
   x: number;
@@ -9,8 +12,16 @@ interface Extent {
   radius: number;
 }
 
+interface Props {
+  extent: Extent;
+  elevation: number;
+  light: Daylight;
+  /** Inside a closed home only reflected light reaches most surfaces. */
+  indoors: boolean;
+}
+
 /** Sun, sky and soft reflections, with shadows covering the whole home. */
-export function Lighting({ extent, elevation }: { extent: Extent; elevation: number }) {
+export function Lighting({ extent, elevation, light, indoors }: Props) {
   const { gl, scene, invalidate } = useThree();
   const sun = useRef<DirectionalLight>(null);
 
@@ -18,7 +29,6 @@ export function Lighting({ extent, elevation }: { extent: Extent; elevation: num
     const generator = new PMREMGenerator(gl);
     const environment = generator.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.5;
     invalidate();
     return () => {
       scene.environment = null;
@@ -27,23 +37,30 @@ export function Lighting({ extent, elevation }: { extent: Extent; elevation: num
     };
   }, [gl, scene, invalidate]);
 
+  const ambient = (0.2 + 0.8 * light.day) * (indoors ? 1.35 : 1);
+  useEffect(() => {
+    scene.environmentIntensity = 0.5 * ambient;
+    invalidate();
+  }, [scene, invalidate, ambient]);
+
   const { x, y, radius } = extent;
   const reach = radius + 3 + elevation;
+  const k = (reach * 2) / Math.hypot(...light.direction);
   useLayoutEffect(() => {
-    const light = sun.current!;
-    light.target.position.set(x, 0, y);
-    light.target.updateMatrixWorld();
-    light.shadow.camera.updateProjectionMatrix();
+    const target = sun.current!;
+    target.target.position.set(x, 0, y);
+    target.target.updateMatrixWorld();
+    target.shadow.camera.updateProjectionMatrix();
   }, [x, y, reach]);
 
   return (
     <>
-      <hemisphereLight args={['#f3f7ff', '#b9ab98', 0.35]} />
+      <hemisphereLight args={['#f3f7ff', '#b9ab98']} intensity={0.35 * ambient} />
       <directionalLight
         ref={sun}
-        position={[x - reach * 0.75, reach * 1.5, y + reach * 0.6]}
-        intensity={1.9}
-        color="#fff3e0"
+        position={[x + light.direction[0] * k, light.direction[1] * k, y + light.direction[2] * k]}
+        intensity={light.sunIntensity}
+        color={light.sun}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-normalBias={0.03}
@@ -55,5 +72,56 @@ export function Lighting({ extent, elevation }: { extent: Extent; elevation: num
         shadow-camera-far={reach * 4}
       />
     </>
+  );
+}
+
+/** Lamps past this number shine through walls, as their shadows cost too much. */
+const SHADOWS = 6;
+
+/** The lamps on a floor, lit when it gets dark. */
+export function Lamps({ design, light }: { design: Design; light: Daylight }) {
+  const on = 1 - light.day;
+  if (on < 0.05) return null;
+  return Object.values(design.items)
+    .filter((item) => itemType(item.type)?.light !== undefined)
+    .map((item, i) => (
+      <Lamp
+        key={item.id}
+        design={design}
+        position={[
+          item.x,
+          item.elevation + item.height * itemType(item.type)!.light! - 0.02,
+          item.y,
+        ]}
+        intensity={6.5 * on}
+        shadow={i < SHADOWS}
+      />
+    ));
+}
+
+function Lamp(props: {
+  design: Design;
+  position: [number, number, number];
+  intensity: number;
+  shadow: boolean;
+}) {
+  const lamp = useRef<PointLight>(null);
+  // Six pictures a lamp are only worth taking again when something moved.
+  useLayoutEffect(() => {
+    lamp.current!.shadow.autoUpdate = false;
+    lamp.current!.shadow.needsUpdate = true;
+  }, [props.design, props.shadow]);
+  return (
+    <pointLight
+      ref={lamp}
+      position={props.position}
+      intensity={props.intensity}
+      color="#ffddb3"
+      distance={props.shadow ? 9 : 4}
+      castShadow={props.shadow}
+      shadow-mapSize={[512, 512]}
+      shadow-normalBias={0.04}
+      shadow-camera-near={0.12}
+    />
   );
 }

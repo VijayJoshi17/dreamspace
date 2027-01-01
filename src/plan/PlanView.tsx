@@ -32,6 +32,7 @@ import { useDesign } from '../store/design';
 import { useEditor, type Selection } from '../store/editor';
 import { PlanItem } from './PlanItem';
 import { PlanOpening } from './PlanOpening';
+import { PlanWalker } from './PlanWalker';
 import { useViewport } from './useViewport';
 
 /** How near the pointer has to be to snap, in pixels. */
@@ -421,6 +422,8 @@ export function PlanView() {
             )}
           />
         )}
+
+        <PlanWalker toScreen={toScreen} toPlan={toPlan} />
 
         {drawing && cursor && (
           <g className="plan-draft">
