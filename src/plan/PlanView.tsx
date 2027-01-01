@@ -1,0 +1,459 @@
+import { Maximize, Minus, Plus } from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { add, distance, labelPoint, leftOf, lerp, scale, sub, unit } from '../model/geometry';
+import { addRectangle, addWalls, movePoints, moveWall, wallLength } from '../model/operations';
+import { snapPoint, snapWallShift, type Snap } from '../model/snap';
+import { floorArea, topology, wallPolygon } from '../model/topology';
+import type { Design, Point } from '../model/types';
+import { formatArea, formatLength, parseLength } from '../model/units';
+import { useDesign } from '../store/design';
+import { useEditor, type Selection } from '../store/editor';
+import { useViewport } from './useViewport';
+
+/** How near the pointer has to be to snap, in pixels. */
+const SNAP_PIXELS = 12;
+/** Movement below this is a click, not a drag. */
+const DRAG_PIXELS = 4;
+
+const path = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L')}Z`;
+
+type Gesture =
+  | { type: 'pan'; select: boolean }
+  | { type: 'drag'; target: Selection; from: Point }
+  | { type: 'draw' };
+
+interface ActiveGesture {
+  gesture: Gesture;
+  pointer: number;
+  x: number;
+  y: number;
+  moved: boolean;
+}
+
+export function PlanView() {
+  const svg = useRef<SVGSVGElement>(null);
+  const { size, viewport, toPlan, toScreen, zoomAt, zoomBy, panBy, fit } = useViewport(svg);
+  const design = useDesign((s) => s.design);
+  const { tool, selection, draft, units, select, setDraft } = useEditor();
+  const [cursor, setCursor] = useState<Snap | null>(null);
+  const [typed, setTyped] = useState('');
+  const [hovered, setHovered] = useState<string | null>(null);
+  const active = useRef<ActiveGesture | null>(null);
+  const touches = useRef(new Map<number, Point>());
+
+  const drawing = tool.type === 'wall' || tool.type === 'room';
+  const tolerance = SNAP_PIXELS / viewport.scale;
+
+  // Show the whole home when a design is opened.
+  const ready = size.width > 0;
+  useEffect(() => {
+    if (ready) fit(Object.values(useDesign.getState().design.points));
+  }, [ready, design.id, fit]);
+
+  useEffect(() => setTyped(''), [draft, tool]);
+  useEffect(() => setCursor(null), [tool]);
+
+  const snapTo = (p: Point) =>
+    snapPoint(design, p, { tolerance, from: tool.type === 'wall' ? draft : null });
+
+  /** Adds a corner to what is being drawn. */
+  const place = (snap: Snap) => {
+    const { apply } = useDesign.getState();
+    if (!draft) return setDraft(snap.point);
+    if (tool.type === 'room') {
+      const width = Math.abs(snap.point.x - draft.x);
+      const height = Math.abs(snap.point.y - draft.y);
+      if (Math.min(width, height) < 0.3) return;
+      apply((d) => addRectangle(d, draft, snap.point));
+      return setDraft(null);
+    }
+    if (distance(draft, snap.point) < 0.05) return setDraft(null);
+    apply((d) => addWalls(d, [draft, snap.point]));
+    // Reaching an existing wall finishes the run; otherwise keep going.
+    setDraft(snap.target ? null : snap.point);
+  };
+
+  // Typing while drawing a wall sets its exact length.
+  useEffect(() => {
+    if (tool.type !== 'wall' || !draft || !cursor) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[\d.,'"]$/.test(e.key)) setTyped((t) => t + e.key);
+      else if (e.key === 'Backspace' && typed) setTyped((t) => t.slice(0, -1));
+      else if (e.key === 'Enter') {
+        const length = parseLength(typed, units);
+        if (length && length >= 0.05) {
+          const d = unit(sub(cursor.point, draft));
+          if (d.x !== 0 || d.y !== 0) {
+            place({ point: add(draft, scale(d, length)), guides: [] });
+          }
+        } else if (!typed) setDraft(null);
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size > 1) {
+        // A second finger turns whatever was happening into a pinch.
+        useDesign.getState().cancel();
+        active.current = null;
+        return;
+      }
+    }
+    if (active.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const from = toPlan(e.clientX, e.clientY);
+    let gesture: Gesture;
+    if (e.button === 1) gesture = { type: 'pan', select: false };
+    else if (e.button !== 0) return;
+    else if (drawing) {
+      gesture = { type: 'draw' };
+      const snap = snapTo(from);
+      setCursor(snap);
+      place(snap);
+    } else {
+      const hit = (e.target as Element).closest<SVGElement>('[data-kind]');
+      const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Selection);
+      gesture =
+        target && target.kind !== 'room'
+          ? { type: 'drag', target, from }
+          : { type: 'pan', select: true };
+      if (gesture.type === 'drag') select(target);
+    }
+    active.current = {
+      gesture,
+      pointer: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const previous = touches.current.get(e.pointerId);
+    if (previous) {
+      const now = { x: e.clientX, y: e.clientY };
+      const other = [...touches.current].find(([id]) => id !== e.pointerId)?.[1];
+      touches.current.set(e.pointerId, now);
+      if (other) {
+        zoomAt(other.x, other.y, distance(now, other) / Math.max(1, distance(previous, other)));
+        return;
+      }
+    }
+
+    const p = toPlan(e.clientX, e.clientY);
+    const a = active.current;
+    if (drawing && a?.gesture.type !== 'pan') setCursor(snapTo(p));
+    if (!a || a.pointer !== e.pointerId) return;
+    if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < DRAG_PIXELS) return;
+    a.moved = true;
+
+    if (a.gesture.type === 'pan') {
+      panBy(e.clientX - a.x, e.clientY - a.y);
+      a.x = e.clientX;
+      a.y = e.clientY;
+    } else if (a.gesture.type === 'drag') {
+      drag(a.gesture, p);
+    }
+  };
+
+  const drag = ({ target, from }: Extract<Gesture, { type: 'drag' }>, p: Point) => {
+    const { preview } = useDesign.getState();
+    const { id } = target;
+    if (target.kind === 'point') {
+      preview((d) => {
+        const snap = snapPoint(d, p, { tolerance, exclude: [id] });
+        return movePoints(d, { [id]: snap.point });
+      });
+    } else if (target.kind === 'wall') {
+      preview((d) => moveWall(d, id, snapWallShift(d, id, sub(p, from), tolerance)));
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    touches.current.delete(e.pointerId);
+    const a = active.current;
+    if (!a || a.pointer !== e.pointerId) return;
+    active.current = null;
+    if (e.type === 'pointercancel') return useDesign.getState().cancel();
+
+    if (a.gesture.type === 'drag') useDesign.getState().commit();
+    else if (a.gesture.type === 'draw' && a.moved) {
+      // Press, drag and release draws in one go.
+      if (useEditor.getState().draft) place(snapTo(toPlan(e.clientX, e.clientY)));
+    } else if (a.gesture.type === 'pan' && a.gesture.select && !a.moved) {
+      const hit = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest<SVGElement>('[data-kind="room"]');
+      select(hit ? { kind: 'room', id: hit.dataset.id! } : null);
+    }
+  };
+
+  const onPointerOver = (e: PointerEvent<SVGSVGElement>) => {
+    const hit = (e.target as Element).closest<SVGElement>('[data-kind]');
+    setHovered(hit?.dataset.id ?? null);
+  };
+
+  const { x, y, scale: zoom } = viewport;
+  const transform = `translate(${size.width / 2} ${size.height / 2}) scale(${zoom}) translate(${-x} ${-y})`;
+  const isSelected = (kind: string, id: string) => selection?.kind === kind && selection.id === id;
+  const faces = topology(design).faces;
+  const rooms = Object.values(design.rooms).flatMap((room) => {
+    const face = faces.find((f) => f.points === room.points || sameRing(f.points, room.points));
+    if (!face) return [];
+    const ring = (ids: string[]) => ids.map((id) => design.points[id]!);
+    return [{ room, face, outer: ring(face.points), holes: face.holes.map(ring) }];
+  });
+
+  const labelled = Object.values(design.walls).filter(
+    (w) =>
+      isSelected('wall', w.id) ||
+      isSelected('point', w.a) ||
+      isSelected('point', w.b) ||
+      rooms.some(
+        ({ room, face }) =>
+          isSelected('room', room.id) &&
+          face.points.some((id, i) => {
+            const next = face.points[(i + 1) % face.points.length]!;
+            return (w.a === id && w.b === next) || (w.b === id && w.a === next);
+          }),
+      ),
+  );
+
+  return (
+    <div className="plan">
+      <svg
+        ref={svg}
+        className={`plan-canvas tool-${tool.type}`}
+        role="application"
+        aria-label="Floor plan"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onPointerOver={onPointerOver}
+        onDoubleClick={() => setDraft(null)}
+      >
+        <Grid size={size} viewport={viewport} />
+        <g transform={transform}>
+          {rooms.map(({ room, outer, holes }) => (
+            <path
+              key={room.id}
+              data-kind="room"
+              data-id={room.id}
+              className={`plan-room ${isSelected('room', room.id) ? 'selected' : ''}`}
+              d={[outer, ...holes].map(path).join('')}
+              fillRule="evenodd"
+            />
+          ))}
+          {Object.values(design.walls).map((w) => (
+            <path
+              key={w.id}
+              data-kind="wall"
+              data-id={w.id}
+              className={`plan-wall ${isSelected('wall', w.id) ? 'selected' : ''} ${hovered === w.id ? 'hovered' : ''}`}
+              d={path(wallPolygon(design, w))}
+            />
+          ))}
+        </g>
+
+        {rooms.map(({ room, face, outer, holes }) => {
+          const p = toScreen(labelPoint(outer, holes));
+          if (zoom < 18) return null;
+          return (
+            <text key={room.id} className="plan-label" x={p.x} y={p.y}>
+              <tspan x={p.x} className="plan-label-name">
+                {room.name}
+              </tspan>
+              <tspan x={p.x} dy="1.35em">
+                {formatArea(floorArea(design, face), units)}
+              </tspan>
+            </text>
+          );
+        })}
+
+        {labelled.map((w) => (
+          <Dimension
+            key={w.id}
+            from={toScreen(design.points[w.a]!)}
+            to={toScreen(design.points[w.b]!)}
+            offset={(w.thickness / 2) * zoom + 14}
+            text={formatLength(wallLength(design, w), units)}
+          />
+        ))}
+
+        {tool.type === 'select' &&
+          cornersToShow(design, selection, hovered).map((id) => {
+            const p = toScreen(design.points[id]!);
+            return (
+              <circle
+                key={id}
+                data-kind="point"
+                data-id={id}
+                className={`plan-corner ${isSelected('point', id) ? 'selected' : ''}`}
+                cx={p.x}
+                cy={p.y}
+                r={6}
+              />
+            );
+          })}
+
+        {drawing && cursor && (
+          <g className="plan-draft">
+            {cursor.guides.map(([from, to], i) => {
+              const [p, q] = [toScreen(from), toScreen(to)];
+              return <line key={i} className="plan-guide" x1={p.x} y1={p.y} x2={q.x} y2={q.y} />;
+            })}
+            {draft && tool.type === 'wall' && (
+              <>
+                <line {...ends(toScreen(draft), toScreen(cursor.point))} />
+                <Dimension
+                  from={toScreen(draft)}
+                  to={toScreen(cursor.point)}
+                  offset={16}
+                  text={typed ? `${typed}▏` : formatLength(distance(draft, cursor.point), units)}
+                />
+              </>
+            )}
+            {draft && tool.type === 'room' && (
+              <DraftRoom
+                from={toScreen(draft)}
+                to={toScreen(cursor.point)}
+                width={formatLength(Math.abs(cursor.point.x - draft.x), units)}
+                height={formatLength(Math.abs(cursor.point.y - draft.y), units)}
+              />
+            )}
+            <circle
+              className={cursor.target ? 'snapped' : ''}
+              cx={toScreen(cursor.point).x}
+              cy={toScreen(cursor.point).y}
+              r={cursor.target ? 7 : 4}
+            />
+          </g>
+        )}
+      </svg>
+
+      <div className="zoom-controls">
+        <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.3)}>
+          <Plus size={16} />
+        </button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.3)}>
+          <Minus size={16} />
+        </button>
+        <button
+          type="button"
+          aria-label="Fit plan to view"
+          title="Fit plan to view"
+          onClick={() => fit(Object.values(design.points))}
+        >
+          <Maximize size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const sameRing = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
+
+const ends = (p: Point, q: Point) => ({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
+
+/** Corners of the wall or room in focus, plus the one under the pointer. */
+function cornersToShow(design: Design, selection: Selection | null, hovered: string | null) {
+  const ids = new Set<string>();
+  const wall = selection?.kind === 'wall' ? design.walls[selection.id] : undefined;
+  if (wall) ids.add(wall.a).add(wall.b);
+  if (selection?.kind === 'room') design.rooms[selection.id]?.points.forEach((id) => ids.add(id));
+  if (selection?.kind === 'point') ids.add(selection.id);
+  const over = hovered ? design.walls[hovered] : undefined;
+  if (over) ids.add(over.a).add(over.b);
+  if (hovered) ids.add(hovered);
+  return [...ids].filter((id) => id in design.points);
+}
+
+function Grid({
+  size,
+  viewport: { x, y, scale: zoom },
+}: {
+  size: { width: number; height: number };
+  viewport: { x: number; y: number; scale: number };
+}) {
+  const fine = zoom > 90 ? 0.1 : zoom > 24 ? 0.5 : 1;
+  const coarse = fine < 1 ? 1 : 5;
+  const originX = size.width / 2 - x * zoom;
+  const originY = size.height / 2 - y * zoom;
+  return (
+    <>
+      <defs>
+        {[fine, coarse].map((step, i) => (
+          <pattern
+            key={i}
+            id={`grid-${i}`}
+            patternUnits="userSpaceOnUse"
+            x={originX}
+            y={originY}
+            width={step * zoom}
+            height={step * zoom}
+          >
+            <path
+              className={`plan-grid-${i}`}
+              d={`M${step * zoom} 0H0V${step * zoom}`}
+              fill="none"
+            />
+          </pattern>
+        ))}
+      </defs>
+      <rect width="100%" height="100%" fill="url(#grid-0)" />
+      <rect width="100%" height="100%" fill="url(#grid-1)" />
+    </>
+  );
+}
+
+/** A length label beside a line, always reading left to right. */
+function Dimension({
+  from,
+  to,
+  offset,
+  text,
+}: {
+  from: Point;
+  to: Point;
+  offset: number;
+  text: string;
+}) {
+  if (distance(from, to) < 24) return null;
+  const d = unit(sub(to, from));
+  const middle = add(lerp(from, to, 0.5), scale(leftOf(d), offset));
+  let angle = (Math.atan2(d.y, d.x) * 180) / Math.PI;
+  if (angle > 90 || angle <= -90) angle += 180;
+  return (
+    <g
+      className="plan-dimension"
+      transform={`translate(${middle.x} ${middle.y}) rotate(${angle})`}
+    >
+      <rect x={-text.length * 3.6 - 5} y={-9} width={text.length * 7.2 + 10} height={18} rx={4} />
+      <text>{text}</text>
+    </g>
+  );
+}
+
+function DraftRoom(props: { from: Point; to: Point; width: string; height: string }) {
+  const { from, to } = props;
+  const [x1, x2] = [Math.min(from.x, to.x), Math.max(from.x, to.x)];
+  const [y1, y2] = [Math.min(from.y, to.y), Math.max(from.y, to.y)];
+  return (
+    <>
+      <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} />
+      <Dimension from={{ x: x1, y: y1 }} to={{ x: x2, y: y1 }} offset={16} text={props.width} />
+      <Dimension from={{ x: x1, y: y2 }} to={{ x: x1, y: y1 }} offset={16} text={props.height} />
+    </>
+  );
+}

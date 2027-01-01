@@ -1,11 +1,387 @@
 :root {
   --ink: #1b2a33;
+  --muted: #5a6a73;
+  --line: #d8dfe2;
   --surface: #ffffff;
+  --ground: #eef2f2;
+  --hover: #edf1f2;
+  --accent: #c8410b;
+  --accent-soft: #fbe4d9;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgb(27 42 51 / 10%), 0 6px 20px rgb(27 42 51 / 10%);
+
   font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
   color: var(--ink);
   background: var(--surface);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Layout ------------------------------------------------------------------ */
+
+.app {
+  display: grid;
+  grid-template: 52px 1fr / 72px 1fr;
+  grid-template-areas: 'top top' 'rail main';
+  height: 100dvh;
+}
+
+main {
+  grid-area: main;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ground);
+}
+
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar h1 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.group {
+  display: flex;
+  gap: 2px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+}
+
+.rail button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 12px;
+}
+
+.rail button:hover {
+  background: var(--hover);
+}
+
+.rail button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Controls ---------------------------------------------------------------- */
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.icon-button:hover:enabled {
+  background: var(--hover);
+}
+
+select,
+input {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  align-items: center;
+  gap: 8px;
+}
+
+.field label {
+  color: var(--muted);
+}
+
+.field input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 8px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  padding-left: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+/* Inspector --------------------------------------------------------------- */
+
+.inspector {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 264px;
+  max-height: calc(100% - 24px);
+  padding: 8px 14px 14px;
+  overflow-y: auto;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.inspector header {
+  display: flex;
+  align-items: center;
+  margin-right: -6px;
+}
+
+.inspector h2 {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 620;
+}
+
+/* Plan -------------------------------------------------------------------- */
+
+.plan {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.tool-wall,
+.tool-room {
+  cursor: crosshair;
+}
+
+.plan-grid-0 {
+  stroke: #dfe6e7;
+}
+
+.plan-grid-1 {
+  stroke: #cbd5d7;
+}
+
+.plan-room {
+  fill: #fff;
+  stroke: none;
+}
+
+.plan-room.selected {
+  fill: var(--accent-soft);
+}
+
+.plan-wall {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.tool-select .plan-wall {
+  cursor: move;
+}
+
+.tool-select .plan-wall.hovered:not(.selected) {
+  fill: #4a606c;
+  stroke: #4a606c;
+}
+
+.plan-wall.selected {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.plan-corner {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 2;
+  cursor: move;
+}
+
+.plan-corner.selected {
+  fill: var(--accent);
+}
+
+.plan-label {
+  fill: var(--muted);
+  font-size: 12px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.plan-label-name {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.plan-dimension {
+  pointer-events: none;
+}
+
+.plan-dimension rect {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.plan-dimension text {
+  fill: #fff;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.plan-draft {
+  pointer-events: none;
+}
+
+.plan-draft > line,
+.plan-draft > rect {
+  fill: rgb(200 65 11 / 8%);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.plan-draft > line.plan-guide {
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.plan-draft > circle {
+  fill: var(--accent);
+}
+
+.plan-draft > circle.snapped {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.zoom-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.zoom-controls button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+}
+
+.zoom-controls button:hover {
+  background: var(--hover);
+}
+
+.canvas-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  max-width: calc(100% - 260px);
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  text-align: center;
+  translate: -50%;
+  pointer-events: none;
 }

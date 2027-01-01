@@ -1,0 +1,19 @@
+import { useDesign } from '../store/design';
+import { useEditor } from '../store/editor';
+
+/** One line on what to do next with the current tool. */
+export function Hint() {
+  const { tool, draft } = useEditor();
+  const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
+  let text: string | null = null;
+  if (tool.type === 'wall') {
+    text = draft
+      ? 'Click to place the next corner, or type a length and press Enter. Esc to finish.'
+      : 'Click where the wall starts.';
+  } else if (tool.type === 'room') {
+    text = draft ? 'Click the opposite corner.' : 'Drag out a rectangle for the room.';
+  } else if (empty) {
+    text = 'Start with the Room tool, or draw wall by wall.';
+  }
+  return text && <p className="canvas-hint" role="status">{text}</p>;
+}
