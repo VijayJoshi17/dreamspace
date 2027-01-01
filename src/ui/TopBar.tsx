@@ -1,6 +1,8 @@
-import { Redo2, Undo2 } from 'lucide-react';
+import { Download, FolderOpen, Redo2, Undo2 } from 'lucide-react';
 import { useDesign } from '../store/design';
 import { useEditor, type View } from '../store/editor';
+import { useProjects } from '../store/projects';
+import { download } from './download';
 
 const VIEWS: { view: View; label: string; key: string }[] = [
   { view: 'plan', label: 'Plan', key: '1' },
@@ -12,6 +14,7 @@ export function TopBar() {
   const { undo, redo } = useDesign.getState();
   const canUndo = useDesign((s) => s.past.length > 0);
   const canRedo = useDesign((s) => s.future.length > 0);
+  const setDialog = useProjects((s) => s.setDialog);
   const units = useEditor((s) => s.units);
   const view = useEditor((s) => s.view);
   const setView = useEditor((s) => s.setView);
@@ -19,6 +22,10 @@ export function TopBar() {
   return (
     <header className="topbar">
       <h1>Dreamspace</h1>
+      <button type="button" className="button" onClick={() => setDialog(true)}>
+        <FolderOpen size={16} /> Homes
+      </button>
+      <HomeName />
       <div className="group">
         <button
           type="button"
@@ -55,6 +62,17 @@ export function TopBar() {
         ))}
       </div>
       <div className="spacer" />
+      <button
+        type="button"
+        className="button"
+        title="Save a copy of this home as a file"
+        onClick={() => {
+          const { home } = useDesign.getState();
+          download(JSON.stringify(home), home.name, '.dreamspace.json');
+        }}
+      >
+        <Download size={16} /> Save file
+      </button>
       <select
         aria-label="Units"
         value={units}
@@ -64,5 +82,41 @@ export function TopBar() {
         <option value="imperial">Feet</option>
       </select>
     </header>
+  );
+}
+
+const STATUS = { saved: 'Saved', saving: 'Saving…', failed: 'Not saved' };
+
+function HomeName() {
+  const name = useDesign((s) => s.home.name);
+  const applyHome = useDesign((s) => s.applyHome);
+  const status = useProjects((s) => s.status);
+  return (
+    <>
+      <input
+        key={name}
+        className="home-name"
+        aria-label="Name of this home"
+        maxLength={120}
+        defaultValue={name}
+        onBlur={(e) => {
+          const value = e.target.value.trim();
+          if (value && value !== name) applyHome((home) => ({ ...home, name: value }));
+          else e.target.value = name;
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      <span
+        className={`status ${status}`}
+        role="status"
+        title={
+          status === 'failed'
+            ? 'This browser does not allow saving. Use “Save file” to keep your work.'
+            : undefined
+        }
+      >
+        {STATUS[status]}
+      </span>
+    </>
   );
 }

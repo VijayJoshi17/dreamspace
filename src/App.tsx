@@ -5,6 +5,8 @@ import { Catalogue } from './ui/Catalogue';
 import { FloorSwitcher } from './ui/FloorSwitcher';
 import { Hint } from './ui/Hint';
 import { Inspector } from './ui/Inspector';
+import { Notice } from './ui/Notice';
+import { ProjectsDialog } from './ui/ProjectsDialog';
 import { ToolRail } from './ui/ToolRail';
 import { TopBar } from './ui/TopBar';
 import { useShortcuts } from './ui/useShortcuts';
@@ -18,6 +20,8 @@ export function App() {
   return (
     <div className="app">
       <TopBar />
+      <ProjectsDialog />
+      <Notice />
       <ToolRail />
       <Catalogue />
       <main>

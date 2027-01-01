@@ -20,6 +20,16 @@ export type PanelName = 'doors' | 'windows' | 'furniture';
 
 export type View = 'plan' | 'split' | '3d';
 
+const UNITS = 'dreamspace.units';
+
+function savedUnits(): Units {
+  try {
+    return localStorage.getItem(UNITS) === 'imperial' ? 'imperial' : 'metric';
+  } catch {
+    return 'metric';
+  }
+}
+
 interface EditorStore {
   view: View;
   /** Hides the outside walls between the camera and the rooms. */
@@ -50,7 +60,7 @@ interface EditorStore {
 export const useEditor = create<EditorStore>()((set, get) => ({
   view: 'split',
   cutaway: true,
-  units: 'metric',
+  units: savedUnits(),
   tool: { type: 'select' },
   selection: null,
   draft: null,
@@ -60,7 +70,14 @@ export const useEditor = create<EditorStore>()((set, get) => ({
 
   setView: (view) => set({ view }),
   setCutaway: (cutaway) => set({ cutaway }),
-  setUnits: (units) => set({ units }),
+  setUnits: (units) => {
+    try {
+      localStorage.setItem(UNITS, units);
+    } catch {
+      // The choice then only lasts until the page is closed.
+    }
+    set({ units });
+  },
   setTool: (tool) => set({ tool, draft: null, ghost: null, ghostItem: null, selection: null }),
   select: (selection) => set({ selection }),
   setDraft: (draft) => set({ draft }),

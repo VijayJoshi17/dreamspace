@@ -861,3 +861,175 @@ input {
 .plan-below .stairwell {
   fill: url(#stairwell);
 }
+
+/* Homes ------------------------------------------------------------------- */
+
+.home-name {
+  width: 190px;
+  border-color: transparent;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.home-name:hover {
+  border-color: var(--line);
+}
+
+.status {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.status.failed {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+dialog {
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  box-shadow: 0 20px 60px rgb(27 42 51 / 30%);
+}
+
+dialog::backdrop {
+  background: rgb(27 42 51 / 45%);
+}
+
+.projects {
+  width: min(860px, calc(100vw - 24px));
+  max-height: calc(100dvh - 48px);
+}
+
+.projects .content {
+  padding: 20px 24px;
+}
+
+.projects header,
+.projects footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.projects footer .hint {
+  flex: 1;
+}
+
+.projects h2 {
+  flex: 1;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.projects h3 {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.homes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 12px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.homes li {
+  position: relative;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.card:hover {
+  border-color: var(--ink);
+}
+
+.card[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+.card strong {
+  overflow: hidden;
+  width: 100%;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.home-thumbnail,
+.blank {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 116px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: var(--ground);
+}
+
+.remove {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(27 42 51 / 25%);
+}
+
+.remove.confirming {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.error {
+  margin-bottom: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.notice-area {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 10;
+  translate: -50%;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+
+.notice .icon-button:hover {
+  background: rgb(255 255 255 / 15%);
+}
