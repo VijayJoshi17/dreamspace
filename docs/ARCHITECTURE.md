@@ -1,0 +1,81 @@
+# Research and architecture
+
+## What exists
+
+| Project | Stack | What we take from it |
+| --- | --- | --- |
+| [Pascal Editor](https://github.com/pascalorg/editor) | React Three Fiber, Zustand, WebGPU | Validates the stack. Needs a WebGPU browser; we stay on WebGL 2 so it runs everywhere. |
+| [blueprint3d](https://github.com/palm/blueprint3d) (several forks) | Plain three.js | Walls joined at shared corners, with rooms derived from them. |
+| [openPlan3D](https://github.com/laanlabs/openPlan3D) | SvelteKit, three.js | Precise 2D plan next to a live 3D view. |
+| Planner 5D, Homestyler, Coohom, Sweet Home 3D | Commercial / desktop | Users draw in 2D and judge in 3D. Accurate measurement and snapping are the usual complaints about the simpler tools. |
+
+Forking was considered and rejected: the closest fit (Pascal) is a large
+monorepo tied to WebGPU and Next.js, and the part that matters, the wall and
+room model, is small enough to own and test properly.
+
+## Principles
+
+1. **One model, many views.** The design is a plain JSON document. The 2D plan
+   and the 3D scene are both pure functions of it; neither owns state.
+2. **No backend.** Everything runs in the browser and is stored there. Designs
+   move between machines as files.
+3. **No binary assets.** Furniture is parametric and textures are generated, so
+   everything can be resized and recoloured, and there is no asset licensing.
+
+## Decisions
+
+### Rendering: three.js through React Three Fiber (WebGL 2)
+The editor is mostly UI and state, which React handles well, and the scene maps
+naturally to components. The canvas renders on demand, so an idle editor costs
+no GPU time. The 2D plan is SVG: crisp at any zoom, easy to hit-test and easy to
+test.
+
+### Walls: a graph with shared points
+Walls reference two point ids. Moving a corner moves every wall attached to it,
+and the walls form a planar graph as long as crossings are split on insertion.
+
+### Rooms: faces of the wall graph
+Each wall becomes two directed half-edges. At every point, outgoing edges are
+sorted by angle, and always taking the next one traces the enclosed faces.
+Counter-clockwise faces are rooms; clockwise ones are outer boundaries, which
+become holes when they sit inside another room. After an edit, new faces are
+matched to previous rooms by shared points, so names and finishes survive.
+
+### Openings: cut while building the wall, not with CSG
+Doors and windows are axis-aligned rectangles on a flat wall. Splitting the wall
+face into a grid around them is exact and instant, keeps texture coordinates in
+metres, and avoids the robustness problems of boolean mesh operations.
+
+### Furniture: parametric parts
+A catalogue entry is a function from size to a list of primitive parts, each
+with a material slot. The same list draws the 3D model, the thumbnail and the
+plan symbol, so they cannot disagree. glTF models can be added later as another
+kind of entry.
+
+### State: Zustand with snapshot history
+Documents are immutable, so undo is a list of references. Dragging updates the
+document live but records a single history step.
+
+## Conventions
+
+- Lengths are metres, angles are radians.
+- Plan `(x, y)` maps to world `(x, 0, y)`. Plan y points down the screen.
+- A wall's **left** side is the side of its `(dy, -dx)` normal, where
+  `(dx, dy)` runs from point `a` to point `b`.
+
+## Layout
+
+```
+src/model     document types, geometry, rooms, operations (no React, no three)
+src/store     design and editor state
+src/catalog   furniture definitions and materials
+src/plan      2D editor (SVG)
+src/scene     3D view
+src/ui        panels, toolbar, inspector
+```
+
+## Out of scope for the first version
+
+Multiple storeys, roofs, curved walls, photorealistic rendering, accounts and
+real-time collaboration. The document carries a version number so these can be
+added with a migration.
