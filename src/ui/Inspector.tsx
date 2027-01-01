@@ -1,13 +1,23 @@
 import { Copy, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { itemType } from '../catalog/furniture';
 import { OPENINGS, openingPreset } from '../catalog/openings';
-import { patch, setWallLength, updateOpening, updateWall, wallLength } from '../model/operations';
-import { floorArea, roomShapes } from '../model/topology';
+import {
+  patch,
+  roomWallFinish,
+  setRoomWalls,
+  setWallLength,
+  updateOpening,
+  updateWall,
+  wallLength,
+} from '../model/operations';
+import { floorArea, roomShapes, topology } from '../model/topology';
+import type { Side } from '../model/types';
 import { formatArea } from '../model/units';
 import { deleteSelection, duplicateSelection, isSelectable, turnItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
+import { FinishPicker } from './FinishPicker';
 import { LengthField } from './NumberField';
 
 const ROOM_NAMES = [
@@ -88,7 +98,16 @@ function Panel({
 function WallInspector({ id }: { id: string }) {
   const design = useDesign((s) => s.design);
   const apply = useDesign((s) => s.apply);
+  const selection = useEditor((s) => s.selection);
+  const select = useEditor((s) => s.select);
   const wall = design.walls[id]!;
+  const side = selection?.kind === 'wall' ? selection.side : undefined;
+  const { faces, sides } = topology(design);
+  const shapes = roomShapes(design);
+  const roomOn = (s: Side) =>
+    shapes.find((r) => faces.indexOf(r.face) === sides[id]![s])?.room ?? null;
+  const facing = side && roomOn(side);
+
   return (
     <Panel title="Wall" removable>
       <LengthField
@@ -111,6 +130,35 @@ function WallInspector({ id }: { id: string }) {
         max={1}
         onChange={(thickness) => apply((d) => updateWall(d, id, { thickness }))}
       />
+      <div className="segmented" role="group" aria-label="Side to decorate">
+        {([undefined, 'left', 'right'] as const).map((s) => (
+          <button
+            key={s ?? 'both'}
+            type="button"
+            aria-pressed={side === s}
+            onClick={() => select({ kind: 'wall', id, side: s })}
+          >
+            {s ? (roomOn(s)?.name ?? 'Outside') : 'Both'}
+          </button>
+        ))}
+      </div>
+      <FinishPicker
+        label="Surface"
+        use="wall"
+        value={wall[side ?? 'left']}
+        set={(d, finish) =>
+          updateWall(d, id, side ? { [side]: finish } : { left: finish, right: finish })
+        }
+      />
+      {facing && (
+        <button
+          type="button"
+          className="button"
+          onClick={() => apply((d) => setRoomWalls(d, facing.id, wall[side]))}
+        >
+          Use on all walls of this room
+        </button>
+      )}
     </Panel>
   );
 }
@@ -148,6 +196,35 @@ function RoomInspector({ id }: { id: string }) {
         <dt>Floor area</dt>
         <dd>{face && formatArea(floorArea(design, face), units)}</dd>
       </dl>
+      <Tabs
+        label="Surface to decorate"
+        tabs={{
+          Floor: (
+            <FinishPicker
+              label="Floor"
+              use="floor"
+              value={room.floor}
+              set={(d, floor) => patch(d, 'rooms', id, { floor })}
+            />
+          ),
+          Walls: (
+            <FinishPicker
+              label="All walls"
+              use="wall"
+              value={roomWallFinish(design, id)}
+              set={(d, finish) => setRoomWalls(d, id, finish)}
+            />
+          ),
+          Ceiling: (
+            <FinishPicker
+              label="Ceiling"
+              use="wall"
+              value={room.ceiling}
+              set={(d, ceiling) => patch(d, 'rooms', id, { ceiling })}
+            />
+          ),
+        }}
+      />
     </Panel>
   );
 }
@@ -220,6 +297,14 @@ function OpeningInspector({ id }: { id: string }) {
           </button>
         </div>
       )}
+      {o.kind !== 'opening' && (
+        <FinishPicker
+          label="Frame"
+          use="object"
+          value={o.frame}
+          set={(d, frame) => updateOpening(d, id, { frame })}
+        />
+      )}
     </Panel>
   );
 }
@@ -227,6 +312,7 @@ function OpeningInspector({ id }: { id: string }) {
 function ItemInspector({ id }: { id: string }) {
   const item = useDesign((s) => s.design.items[id]!);
   const apply = useDesign((s) => s.apply);
+  const type = itemType(item.type);
   const change = (values: Partial<typeof item>) => apply((d) => patch(d, 'items', id, values));
   const size = (key: 'width' | 'depth' | 'height', label: string) => (
     <LengthField
@@ -238,7 +324,7 @@ function ItemInspector({ id }: { id: string }) {
     />
   );
   return (
-    <Panel title={itemType(item.type)?.name ?? 'Item'} removable>
+    <Panel title={type?.name ?? 'Item'} removable>
       {size('width', 'Width')}
       {size('depth', 'Depth')}
       {size('height', 'Height')}
@@ -277,6 +363,52 @@ function ItemInspector({ id }: { id: string }) {
           <Copy size={16} />
         </button>
       </div>
+      {type && (
+        <Tabs
+          key={item.type}
+          label="Part to decorate"
+          tabs={Object.fromEntries(
+            Object.entries(type.slots).map(([slot, { label, finish }]) => [
+              label,
+              <FinishPicker
+                key={slot}
+                label={label}
+                use="object"
+                value={item.finishes[slot] ?? finish}
+                set={(d, chosen) => {
+                  const finishes = { ...d.items[id]?.finishes, [slot]: chosen };
+                  return patch(d, 'items', id, { finishes });
+                }}
+              />,
+            ]),
+          )}
+        />
+      )}
     </Panel>
+  );
+}
+
+/** Shows one of several pickers at a time. */
+function Tabs({ label, tabs }: { label: string; tabs: Record<string, ReactNode> }) {
+  const names = Object.keys(tabs);
+  const [chosen, choose] = useState(names[0]!);
+  return (
+    <>
+      {names.length > 1 && (
+        <div className="chips" role="group" aria-label={label}>
+          {names.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={name === chosen}
+              onClick={() => choose(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      {tabs[chosen]}
+    </>
   );
 }
