@@ -103,3 +103,14 @@ describe('placing', () => {
     expect(put(room, 'picture', 2.5, 1.2).y).toBeCloseTo(0.075 + 0.015);
   });
 });
+
+test('things put on a sofa rest on its seat, and on a table on its top', () => {
+  const put = (under: string, id: string) => {
+    const base = { ...createItem(itemType(under)!), x: 2, y: 2 };
+    const design = { ...emptyDesign(), items: { [base.id]: base } };
+    return placeItem(design, createItem(itemType(id)!), { x: 2, y: 2 }, 0).elevation;
+  };
+  expect(put('sofa', 'cushion')).toBeCloseTo(0.46);
+  expect(put('dining-table', 'fruit-bowl')).toBeCloseTo(0.75, 1);
+  expect(put('dining-chair', 'vase')).toBe(0);
+});

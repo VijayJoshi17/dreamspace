@@ -9,6 +9,7 @@ import {
   PMREMGenerator,
   Scene,
   Sphere,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -46,16 +47,27 @@ export function renderThumbnail(type: ItemType): string {
   }
   scene.add(group);
 
-  const { center, radius } = new Box3().setFromObject(group).getBoundingSphere(new Sphere());
+  const box = new Box3().setFromObject(group);
+  const { center, radius } = box.getBoundingSphere(new Sphere());
   camera.position.set(center.x + radius * 2, center.y + radius * 1.7, center.z + radius * 3);
   camera.near = 0.01;
   camera.far = radius * 10;
   camera.lookAt(center);
-  const reach = radius * 0.95;
-  camera.top = reach;
-  camera.bottom = -reach;
-  camera.right = (reach * WIDTH) / HEIGHT;
-  camera.left = -camera.right;
+  camera.updateMatrixWorld();
+  // What the corners of its box span on the picture, so that tall things fit as well as wide ones.
+  const seen = new Box3();
+  for (const x of [box.min.x, box.max.x])
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z])
+        seen.expandByPoint(camera.worldToLocal(new Vector3(x, y, z)));
+  const size = seen.getSize(new Vector3());
+  const middle = seen.getCenter(new Vector3());
+  const reach = Math.max(size.y, (size.x * HEIGHT) / WIDTH) * 0.53;
+  const side = (reach * WIDTH) / HEIGHT;
+  camera.top = middle.y + reach;
+  camera.bottom = middle.y - reach;
+  camera.right = middle.x + side;
+  camera.left = middle.x - side;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
   const image = renderer.domElement.toDataURL();

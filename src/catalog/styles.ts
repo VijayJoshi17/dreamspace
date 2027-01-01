@@ -98,24 +98,38 @@ export const STYLES: Style[] = [
 ];
 
 const WOODS = ['oak', 'walnut', 'ash', 'wenge'];
-const FABRICS = ['linen', 'wool', 'leather'];
-const ACCENTS = ['armchair', 'office-chair', 'dining-chair', 'bar-stool'];
+const FABRICS = ['linen', 'wool', 'leather', 'velvet'];
+const ACCENTS = [
+  'armchair',
+  'wing-chair',
+  'office-chair',
+  'dining-chair',
+  'upholstered-chair',
+  'bar-stool',
+  'stool',
+  'cushion',
+  'throw',
+  'bed-throw',
+];
+/** Keeps its own colours whatever the style. */
+const KEPT = ['mattress', 'fur', 'muzzle', 'mane', 'cloth', 'canvas'];
 const METAL_PARTS = ['handles', 'legs', 'metal', 'frame', 'rail'];
 
 function dress(item: Item, style: Style): Item {
   const type = itemType(item.type);
-  if (!type) return item;
+  if (!type || ['Plants', 'Outdoor'].includes(type.category)) return item;
   const finishes = { ...item.finishes };
   for (const [slot, { finish }] of Object.entries(type.slots)) {
     if (WOODS.includes(finish.material) && slot !== 'logs') {
       finishes[slot] = { material: style.wood };
     } else if (['brass', 'steel'].includes(finish.material) && METAL_PARTS.includes(slot)) {
       finishes[slot] = { material: style.metal };
-    } else if (FABRICS.includes(finish.material) && slot !== 'mattress') {
-      if (ACCENTS.includes(type.id) || slot === 'border') finishes[slot] = style.accent;
+    } else if (FABRICS.includes(finish.material) && !KEPT.includes(slot)) {
+      if (ACCENTS.includes(type.id) || ['border', 'fabric2'].includes(slot))
+        finishes[slot] = style.accent;
+      else if (type.category === 'Textiles') finishes[slot] = style.soft;
       else if (slot === 'fabric' || slot === 'headboard') finishes[slot] = style.fabric;
       else finishes[slot] = style.soft;
-      if (type.id === 'curtains') finishes[slot] = style.soft;
     } else if (type.category === 'Kitchen' && ['fronts', 'body'].includes(slot)) {
       if (finish.material === 'paint') finishes[slot] = paint(style.cabinet);
     }

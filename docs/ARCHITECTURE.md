@@ -74,7 +74,8 @@ needs accounts and a host for the data, which are still to be chosen.
 ```
 src/model     document types, geometry, rooms, operations (no React, no three)
 src/store     design and editor state
-src/catalog   furniture definitions and materials
+src/catalog   furniture definitions and materials; `parts.ts` has the shapes,
+              `builders.ts` what several pieces share, `items/` one file per category
 src/plan      2D editor (SVG)
 src/scene     3D view
 src/ui        panels, toolbar, inspector
