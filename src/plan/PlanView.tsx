@@ -1,5 +1,6 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { finishColor } from '../catalog/materials';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
 import {
   add,
@@ -314,6 +315,11 @@ export function PlanView() {
               data-id={room.id}
               className={`plan-room ${isSelected('room', room.id) ? 'selected' : ''}`}
               d={[outer, ...holes].map(path).join('')}
+              style={{
+                fill: isSelected('room', room.id)
+                  ? undefined
+                  : `color-mix(in srgb, ${finishColor(room.floor)} 22%, white)`,
+              }}
               fillRule="evenodd"
             />
           ))}

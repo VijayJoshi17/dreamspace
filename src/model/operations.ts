@@ -1,10 +1,10 @@
 import { add, clamp, cross, distance, lerp, project, sub, unit } from './geometry';
-import { topology } from './topology';
-import type { Design, Finish, Opening, Point, Room, Wall } from './types';
+import { roomShapes, topology } from './topology';
+import type { Design, Finish, Opening, Point, Room, Side, Wall } from './types';
 
 export const DEFAULT_WALL = { height: 2.7, thickness: 0.15 };
 const WALL_FINISH: Finish = { material: 'paint', color: '#f2efe9' };
-const FLOOR_FINISH: Finish = { material: 'oak' };
+const FLOOR_FINISH: Finish = { material: 'oak-planks' };
 const CEILING_FINISH: Finish = { material: 'paint', color: '#fafaf8' };
 
 /** Points closer than this are the same corner. */
@@ -322,6 +322,32 @@ export function updateWall(
     if (!wall) return;
     draft.walls[wallId] = { ...wall, ...change };
     settleOpenings(draft);
+  });
+}
+
+/** Every wall surface facing a room. */
+function roomWalls(design: Design, roomId: string): [Wall, Side][] {
+  const face = roomShapes(design).find((r) => r.room.id === roomId)?.face;
+  const { faces, sides } = topology(design);
+  const index = face ? faces.indexOf(face) : -1;
+  if (index < 0) return [];
+  return Object.values(design.walls).flatMap((w) =>
+    (['left', 'right'] as const)
+      .filter((side) => sides[w.id]![side] === index)
+      .map((side): [Wall, Side] => [w, side]),
+  );
+}
+
+export function roomWallFinish(design: Design, roomId: string): Finish {
+  const [first] = roomWalls(design, roomId);
+  return first ? first[0][first[1]] : WALL_FINISH;
+}
+
+export function setRoomWalls(design: Design, roomId: string, finish: Finish): Design {
+  return edit(design, (draft) => {
+    for (const [{ id }, side] of roomWalls(design, roomId)) {
+      draft.walls[id] = { ...draft.walls[id]!, [side]: finish };
+    }
   });
 }
 
