@@ -102,6 +102,32 @@ export function duplicateSelection() {
   select({ kind: 'item', id: copy.id });
 }
 
+/** The most pixels a traced picture keeps along either side. */
+const TRACE_PIXELS = 2200;
+
+/** Puts a picture behind the plan of the current floor. */
+export async function addTrace(file: Blob) {
+  const image = await createImageBitmap(file);
+  const k = Math.min(1, TRACE_PIXELS / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * k);
+  canvas.height = Math.round(image.height * k);
+  const context = canvas.getContext('2d')!;
+  // Transparent drawings are usually meant to be on white.
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  const src = canvas.toDataURL('image/jpeg', 0.85);
+  // A first guess; most plans show a home about this wide.
+  const width = 12;
+  const height = (width * canvas.height) / canvas.width;
+  useDesign
+    .getState()
+    .apply((d) => ({ ...d, trace: { src, x: 0, y: 0, width, height, opacity: 0.6 } }));
+  useEditor.getState().setTool({ type: 'trace', mode: 'scale' });
+}
+
 /** Steps back one level: the drag, the line being drawn, the tool, the selection. */
 export function escape() {
   const design = useDesign.getState();

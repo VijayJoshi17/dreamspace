@@ -250,6 +250,7 @@ input {
   user-select: none;
 }
 
+.tool-trace,
 .tool-wall,
 .tool-room,
 .tool-opening,
@@ -1111,4 +1112,27 @@ dialog::backdrop {
 .plan-walker .sight {
   fill: var(--accent);
   opacity: 0.22;
+}
+
+/* Tracing ----------------------------------------------------------------- */
+
+.catalogue .button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.catalogue form,
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.catalogue form input {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.slider input {
+  accent-color: var(--accent);
 }

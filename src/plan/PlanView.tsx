@@ -25,6 +25,7 @@ import {
 } from '../model/operations';
 import { snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
+import { moveTrace } from '../model/trace';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
 import { moveItem, placeGhost, placeGhostItem, previewItem } from '../store/actions';
@@ -46,7 +47,8 @@ type Gesture =
   | { type: 'pan'; select: boolean }
   | { type: 'drag'; target: Selection; from: Point }
   | { type: 'turn'; id: string }
-  | { type: 'draw' };
+  | { type: 'draw' }
+  | { type: 'trace'; from: Point };
 
 interface ActiveGesture {
   gesture: Gesture;
@@ -67,6 +69,7 @@ export function PlanView() {
     selection,
     draft,
     units,
+    line,
     ghost,
     ghostItem,
     select,
@@ -164,6 +167,15 @@ export function PlanView() {
       const snap = snapTo(from);
       setCursor(snap);
       place(snap);
+    } else if (tool.type === 'trace') {
+      if (tool.mode === 'move') gesture = { type: 'trace', from };
+      else {
+        // The end of a line is marked exactly where the pointer is.
+        const { setLine } = useEditor.getState();
+        if (draft && distance(draft, from) > tolerance) setLine([draft, from]);
+        else setDraft(from);
+        return;
+      }
     } else if (tool.type === 'opening' || tool.type === 'item') {
       findGhost(from);
       if (tool.type === 'opening') placeGhost();
@@ -206,6 +218,7 @@ export function PlanView() {
     const a = active.current;
     findGhost(p);
     if (drawing && a?.gesture.type !== 'pan') setCursor(snapTo(p));
+    if (tool.type === 'trace') setCursor({ point: p, guides: [] });
     if (!a || a.pointer !== e.pointerId) return;
     if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < DRAG_PIXELS) return;
     a.moved = true;
@@ -223,6 +236,9 @@ export function PlanView() {
         const angle = Math.atan2(p.y - item.y, p.x - item.x) - Math.PI / 2;
         return patch(d, 'items', id, { rotation: Math.round(angle / step) * step });
       });
+    } else if (a.gesture.type === 'trace') {
+      const delta = sub(p, a.gesture.from);
+      useDesign.getState().preview((d) => moveTrace(d, delta));
     } else if (a.gesture.type === 'drag') {
       drag(a.gesture, p);
     }
@@ -255,7 +271,7 @@ export function PlanView() {
     active.current = null;
     if (e.type === 'pointercancel') return useDesign.getState().cancel();
 
-    if (a.gesture.type === 'drag' || a.gesture.type === 'turn') useDesign.getState().commit();
+    if (['drag', 'turn', 'trace'].includes(a.gesture.type)) useDesign.getState().commit();
     else if (a.gesture.type === 'draw' && a.moved) {
       // Press, drag and release draws in one go.
       if (useEditor.getState().draft) place(snapTo(toPlan(e.clientX, e.clientY)));
@@ -312,9 +328,22 @@ export function PlanView() {
       >
         <Grid size={size} viewport={viewport} />
         <g transform={transform}>
+          {design.trace && (
+            <image
+              href={design.trace.src}
+              x={design.trace.x}
+              y={design.trace.y}
+              width={design.trace.width}
+              height={design.trace.height}
+              opacity={design.trace.opacity}
+              preserveAspectRatio="none"
+              pointerEvents="none"
+            />
+          )}
           {rooms.map(({ room, outer, holes }) => (
             <path
               key={room.id}
+              fillOpacity={design.trace && design.trace.opacity > 0 ? 0.4 : undefined}
               data-kind="room"
               data-id={room.id}
               className={`plan-room ${isSelected('room', room.id) ? 'selected' : ''}`}
@@ -409,6 +438,12 @@ export function PlanView() {
               />
             );
           })}
+
+        {tool.type === 'trace' && tool.mode === 'scale' && (
+          <MarkedLine
+            points={(line ?? (draft && cursor ? [draft, cursor.point] : [])).map(toScreen)}
+          />
+        )}
 
         {selectedItem && (
           <TurnHandle
@@ -562,6 +597,17 @@ function Dimension({
     <g className="plan-dimension" transform={`translate(${middle.x} ${middle.y}) rotate(${angle})`}>
       <rect x={-text.length * 3.6 - 5} y={-9} width={text.length * 7.2 + 10} height={18} rx={4} />
       <text>{text}</text>
+    </g>
+  );
+}
+
+function MarkedLine({ points: [from, to] }: { points: Point[] }) {
+  if (!from || !to) return null;
+  return (
+    <g className="plan-draft">
+      <line {...ends(from, to)} />
+      <circle cx={from.x} cy={from.y} r={4} />
+      <circle cx={to.x} cy={to.y} r={4} />
     </g>
   );
 }
