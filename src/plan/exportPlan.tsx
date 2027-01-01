@@ -56,39 +56,40 @@ export function printScale(width: number, height: number): number {
   return SCALES.find((s) => s >= needed) ?? Math.ceil(needed / 500) * 500;
 }
 
-/** Prints every floor on a page of its own, exactly to scale. */
-export function printPlans(home: Home, units: Units) {
+/** Every floor on a page of its own, exactly to scale. */
+export function PlanPages({ home, units }: { home: Home; units: Units }) {
+  return home.floors.filter(isDrawn).map((floor) => {
+    const box = sheetBounds(floor)!;
+    const scale = printScale(box.width, box.height);
+    const size = (metres: number) => `${(metres * 1000) / scale}mm`;
+    const bar = [1, 2, 5, 10, 20, 50].find((m) => (m * 1000) / scale > 15) ?? 50;
+    return (
+      <section key={floor.id}>
+        <PlanSheet design={floor} units={units} width={size(box.width)} height={size(box.height)} />
+        <footer>
+          <strong>{home.name}</strong>
+          <span>{floor.name}</span>
+          <span>Scale 1:{scale} on A4</span>
+          <span className="scale-bar" style={{ width: size(bar) }}>
+            {bar} m
+          </span>
+          <span>{new Date().toLocaleDateString()}</span>
+        </footer>
+      </section>
+    );
+  });
+}
+
+export const printPlans = (home: Home, units: Units) =>
+  printPages(<PlanPages home={home} units={units} />);
+
+/** Opens the print window of the browser, which can also save a PDF. */
+export async function printPages(content: ReactNode) {
   const pages = document.createElement('div');
   pages.className = 'print-pages';
-  const root = render(
-    home.floors.filter(isDrawn).map((floor) => {
-      const box = sheetBounds(floor)!;
-      const scale = printScale(box.width, box.height);
-      const size = (metres: number) => `${(metres * 1000) / scale}mm`;
-      const bar = [1, 2, 5, 10, 20, 50].find((m) => (m * 1000) / scale > 15) ?? 50;
-      return (
-        <section key={floor.id}>
-          <PlanSheet
-            design={floor}
-            units={units}
-            width={size(box.width)}
-            height={size(box.height)}
-          />
-          <footer>
-            <strong>{home.name}</strong>
-            <span>{floor.name}</span>
-            <span>Scale 1:{scale} on A4</span>
-            <span className="scale-bar" style={{ width: size(bar) }}>
-              {bar} m
-            </span>
-            <span>{new Date().toLocaleDateString()}</span>
-          </footer>
-        </section>
-      );
-    }),
-    pages,
-  );
+  const root = render(content, pages);
   document.body.append(pages);
+  await Promise.all([...pages.querySelectorAll('img')].map((image) => image.decode()));
   window.addEventListener(
     'afterprint',
     () => {

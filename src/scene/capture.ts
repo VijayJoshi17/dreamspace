@@ -5,6 +5,7 @@ import {
   LinearFilter,
   Mesh,
   OrthographicCamera,
+  type PerspectiveCamera,
   PlaneGeometry,
   ShaderMaterial,
   Vector2,
@@ -15,6 +16,7 @@ import {
 /** Width of a picture in pixels. */
 const PICTURE = 3840;
 const PANORAMA = 4096;
+const PHOTO = 1920;
 
 function toBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -53,6 +55,33 @@ export function takePicture(state: RootState): Promise<Blob> {
   const { scene, camera, size } = state;
   const height = Math.round((PICTURE * size.height) / size.width);
   return resized(state, PICTURE, height, (gl) => gl.render(scene, camera), 'image/png');
+}
+
+/** The view in the shape of a photo, whatever the shape of the window is. */
+export async function takePhoto(state: RootState, fov?: number): Promise<Blob> {
+  const { scene } = state;
+  const camera = state.camera as PerspectiveCamera;
+  const before = { fov: camera.fov, aspect: camera.aspect };
+  const aspect = 16 / 9;
+  // Shows as much from left to right as before, unless that makes the home tiny.
+  const narrower = Math.max(0.6, Math.min(1, before.aspect / aspect));
+  const half = Math.atan(Math.tan((before.fov * Math.PI) / 360) * narrower);
+  camera.fov = fov ?? (half * 360) / Math.PI;
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+  try {
+    return await resized(
+      state,
+      PHOTO,
+      Math.round(PHOTO / aspect),
+      (gl) => gl.render(scene, camera),
+      'image/jpeg',
+    );
+  } finally {
+    Object.assign(camera, before);
+    camera.updateProjectionMatrix();
+    state.invalidate();
+  }
 }
 
 /** Everything around the camera, in the form that 360° viewers read. */
