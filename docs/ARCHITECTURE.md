@@ -69,6 +69,17 @@ needs accounts and a host for the data, which are still to be chosen.
 - A wall's **left** side is the side of its `(dy, -dx)` normal, where
   `(dx, dy)` runs from point `a` to point `b`.
 
+## Look and feel
+The interface stays quiet so that the home is what stands out. These rules come
+from [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0):
+
+- Space comes in steps of 4 px, and controls are 32 px high, or 44 px for fingers.
+- Text is 12, 13, 14, 16 or 20 px, in weights 400, 500 and 600.
+- Corners are 8 px on controls, 12 px on cards and 16 px on floating panels.
+- The accent colour marks what is selected and where the focus is, nothing else.
+- Icons are 16 px with a 1.5 px line, and 20 px in the tool rail.
+- Hovering fades in 150 ms. Layout never animates.
+
 ## Layout
 
 ```

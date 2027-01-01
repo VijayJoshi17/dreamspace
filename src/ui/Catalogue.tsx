@@ -1,6 +1,14 @@
-import { Search, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { CATEGORIES, ITEMS, searchItems, type Category, type ItemType } from '../catalog/furniture';
+import { ChevronLeft, Search, X } from 'lucide-react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import {
+  CATEGORIES,
+  ITEMS,
+  itemType,
+  searchItems,
+  type Category,
+  type ItemType,
+} from '../catalog/furniture';
 import { OPENINGS, type OpeningPreset } from '../catalog/openings';
 import { formatLength } from '../model/units';
 import { addInRoom } from '../store/actions';
@@ -28,16 +36,33 @@ export function Catalogue() {
   return null;
 }
 
-function CataloguePanel({ title, children }: { title: string; children: ReactNode }) {
+interface PanelProps {
+  title: string;
+  onBack?: () => void;
+  children: ReactNode;
+}
+
+function CataloguePanel({ title, onBack, children }: PanelProps) {
   const setPanel = useEditor((s) => s.setPanel);
   return (
     <aside className="catalogue" aria-label={title}>
       <header>
+        {onBack && (
+          <button
+            type="button"
+            className="icon-button back"
+            aria-label="All categories"
+            title="All categories"
+            onClick={onBack}
+          >
+            <ChevronLeft size={16} />
+          </button>
+        )}
         <h2>{title}</h2>
         <button
           type="button"
           className="icon-button"
-          aria-label={`Close ${title.toLowerCase()}`}
+          aria-label="Close panel"
           onClick={() => setPanel(null)}
         >
           <X size={16} />
@@ -52,7 +77,7 @@ function OpeningPanel({ title, items }: { title: string; items: OpeningPreset[] 
   const { tool, setTool, units } = useEditor();
   return (
     <CataloguePanel title={title}>
-      <p className="hint">Choose one, then click a wall.</p>
+      <p className="hint">Choose one, then click a wall</p>
       <div className="tiles">
         {items.map((o) => (
           <button
@@ -74,12 +99,41 @@ function OpeningPanel({ title, items }: { title: string; items: OpeningPreset[] 
   );
 }
 
+/** The piece that stands for each category in the overview. */
+const COVERS: Record<Category, string> = {
+  Living: 'sofa',
+  Bedroom: 'double-bed',
+  Kids: 'bunk-bed',
+  Dining: 'spindle-chair',
+  Kitchen: 'retro-fridge',
+  Bathroom: 'freestanding-tub',
+  Laundry: 'washer',
+  Office: 'desk',
+  Hobbies: 'guitar',
+  Lighting: 'tripod-lamp',
+  Decor: 'flowers',
+  Plants: 'plant',
+  Textiles: 'berber-rug',
+  Outdoor: 'adirondack',
+  Structure: 'fireplace',
+};
+
 function FurniturePanel() {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<Category>('Living');
-  const items = query.trim() ? searchItems(query) : ITEMS.filter((i) => i.category === category);
+  const category = useEditor((s) => s.category);
+  const setCategory = useEditor((s) => s.setCategory);
+  const tiles = useRef<HTMLDivElement>(null);
+  /** Moves the focus along with what is shown, or the keyboard would have to start over. */
+  const go = (to: Category | null) => {
+    flushSync(() => setCategory(to));
+    const all = tiles.current?.querySelectorAll('button');
+    all?.[to || !category ? 0 : CATEGORIES.indexOf(category)]?.focus();
+  };
+  const searching = query.trim() !== '';
+  const found = searching ? searchItems(query) : [];
+  const shown = searching ? null : category;
   return (
-    <CataloguePanel title="Furnish">
+    <CataloguePanel title={shown ?? 'Furnish'} onBack={shown ? () => go(null) : undefined}>
       <div className="search">
         <Search size={16} aria-hidden="true" />
         <input
@@ -90,27 +144,41 @@ function FurniturePanel() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      {!query.trim() && (
-        <div className="chips" role="group" aria-label="Category">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={c === category}
-              onClick={() => setCategory(c)}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
-      {items.length === 0 && <p className="hint">Nothing matches “{query}”.</p>}
-      <div className="tiles">
-        {items.map((item) => (
-          <ItemTile key={item.id} item={item} />
-        ))}
+      {searching && found.length === 0 && <p className="hint">Nothing matches “{query}”</p>}
+      {/* A new list starts at its top. */}
+      <div className="tiles" ref={tiles} key={shown ?? (searching ? 'search' : 'all')}>
+        {searching
+          ? CATEGORIES.map((c) => {
+              const items = found.filter((i) => i.category === c);
+              return (
+                items.length > 0 && (
+                  <Fragment key={c}>
+                    <h3>{c}</h3>
+                    {items.map((item) => (
+                      <ItemTile key={item.id} item={item} />
+                    ))}
+                  </Fragment>
+                )
+              );
+            })
+          : category
+            ? ITEMS.filter((i) => i.category === category).map((item) => (
+                <ItemTile key={item.id} item={item} />
+              ))
+            : CATEGORIES.map((c) => <CategoryTile key={c} category={c} onClick={() => go(c)} />)}
       </div>
     </CataloguePanel>
+  );
+}
+
+function CategoryTile({ category, onClick }: { category: Category; onClick: () => void }) {
+  const image = useThumbnail(itemType(COVERS[category])!);
+  return (
+    <button type="button" className="tile category" onClick={onClick}>
+      <span className="thumbnail">{image && <img src={image} alt="" />}</span>
+      <span>{category}</span>
+      <small>{ITEMS.filter((i) => i.category === category).length}</small>
+    </button>
   );
 }
 

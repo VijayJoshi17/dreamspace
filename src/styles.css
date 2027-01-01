@@ -7,7 +7,11 @@
   --hover: #edf1f2;
   --accent: #c8410b;
   --accent-soft: #fbe4d9;
+  /* Controls, then cards, then panels that float. */
   --radius: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --ease: 150ms cubic-bezier(0.22, 1, 0.36, 1);
   --shadow: 0 1px 2px rgb(27 42 51 / 10%), 0 6px 20px rgb(27 42 51 / 10%);
 
   font-family: 'Instrument Sans Variable', system-ui, sans-serif;
@@ -47,6 +51,15 @@ select {
 
 button {
   cursor: pointer;
+  transition:
+    background-color var(--ease),
+    border-color var(--ease),
+    box-shadow var(--ease);
+}
+
+.lucide {
+  flex-shrink: 0;
+  stroke-width: 1.5;
 }
 
 button:disabled {
@@ -87,9 +100,8 @@ main {
 }
 
 .topbar h1 {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .group {
@@ -114,7 +126,7 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding: 8px 2px;
   border: 0;
   border-radius: var(--radius);
@@ -151,7 +163,7 @@ main {
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: none;
 }
 
@@ -164,7 +176,7 @@ input {
   height: 32px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -212,12 +224,12 @@ input {
   right: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 264px;
   max-height: calc(100% - 24px);
-  padding: 8px 14px 14px;
+  padding: 12px 16px 16px;
   overflow-y: auto;
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -225,13 +237,13 @@ input {
 .inspector header {
   display: flex;
   align-items: center;
-  margin-right: -6px;
+  margin-right: -8px;
 }
 
 .inspector h2 {
   flex: 1;
-  font-size: 15px;
-  font-weight: 620;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 /* Plan -------------------------------------------------------------------- */
@@ -334,7 +346,7 @@ input {
 .plan-dimension text {
   fill: #fff;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-anchor: middle;
   dominant-baseline: central;
@@ -372,7 +384,7 @@ input {
   left: 12px;
   display: flex;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -380,8 +392,8 @@ input {
 .zoom-controls button {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: 0;
   background: none;
 }
@@ -396,8 +408,8 @@ input {
   z-index: 1;
   left: 50%;
   max-width: calc(100% - 260px);
-  padding: 7px 14px;
-  border-radius: var(--radius);
+  padding: 8px 16px;
+  border-radius: var(--radius-card);
   background: var(--ink);
   color: #fff;
   text-align: center;
@@ -410,7 +422,7 @@ input {
 .segmented {
   display: flex;
   padding: 2px;
-  border-radius: var(--radius);
+  border-radius: 10px;
   background: var(--ground);
 }
 
@@ -418,7 +430,7 @@ input {
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: none;
 }
 
@@ -457,7 +469,7 @@ input {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius);
@@ -476,28 +488,31 @@ input {
   grid-area: catalogue;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 256px;
+  gap: 12px;
+  width: 264px;
   min-height: 0;
-  padding: 8px 12px 0;
+  padding: 12px 12px 0;
   border-right: 1px solid var(--line);
 }
 
 .catalogue header {
   display: flex;
   align-items: center;
+  gap: 4px;
 }
 
 .catalogue h2 {
   flex: 1;
-  font-size: 15px;
-  font-weight: 620;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 8px;
+  align-content: start;
+  margin: 0 -2px;
   padding: 2px 2px 12px;
   overflow-y: auto;
 }
@@ -507,9 +522,9 @@ input {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 8px 4px;
+  padding: 8px 8px 12px;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--ground);
   font-size: 13px;
   line-height: 1.25;
@@ -526,7 +541,7 @@ input {
 
 .tile small {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .elevation {
@@ -543,6 +558,14 @@ input {
   vector-effect: non-scaling-stroke;
 }
 
+/* A heading between groups of results. */
+.tiles h3 {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* Buttons ----------------------------------------------------------------- */
 
 .button {
@@ -551,9 +574,9 @@ input {
   justify-content: center;
   gap: 6px;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -620,7 +643,7 @@ input {
 .search svg {
   position: absolute;
   top: 8px;
-  left: 9px;
+  left: 8px;
   color: var(--muted);
 }
 
@@ -636,12 +659,12 @@ input {
 }
 
 .chips button {
-  height: 26px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 14px;
   background: none;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .chips button:hover {
@@ -730,7 +753,7 @@ input {
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  padding: 10px 0 0;
+  padding: 12px 0 0;
   border: 0;
   border-top: 1px solid var(--line);
 }
@@ -753,7 +776,7 @@ input {
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid rgb(27 42 51 / 18%);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background-size: cover;
 }
 
@@ -817,7 +840,7 @@ input {
   flex-direction: column;
   align-items: stretch;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -882,7 +905,7 @@ input {
 
 .status {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .status.failed {
@@ -895,7 +918,7 @@ dialog {
   max-height: calc(100dvh - 48px);
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   color: inherit;
   box-shadow: 0 20px 60px rgb(27 42 51 / 30%);
 }
@@ -922,7 +945,6 @@ dialog footer .hint {
 dialog h2 {
   flex: 1;
   font-size: 20px;
-  letter-spacing: -0.02em;
 }
 
 dialog h3 {
@@ -947,9 +969,9 @@ dialog h3 {
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   text-align: left;
 }
@@ -965,14 +987,14 @@ dialog h3 {
 .card strong {
   overflow: hidden;
   width: 100%;
-  font-weight: 620;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .card small {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .home-thumbnail,
@@ -982,21 +1004,21 @@ dialog h3 {
   width: 100%;
   height: 116px;
   margin-bottom: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--ground);
 }
 
 .remove {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   display: grid;
   place-items: center;
   height: 28px;
   min-width: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 1px 3px rgb(27 42 51 / 25%);
 }
@@ -1026,7 +1048,7 @@ dialog h3 {
   align-items: center;
   gap: 8px;
   padding: 8px 8px 8px 16px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--ink);
   color: #fff;
   box-shadow: var(--shadow);
@@ -1052,7 +1074,7 @@ dialog h3 {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: 32px;
   padding: 0 12px;
   border-radius: var(--radius);
   background: var(--surface);
@@ -1062,7 +1084,7 @@ dialog h3 {
 .scene-controls .time input {
   width: 96px;
   padding: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 
 .scene-controls .time output {
@@ -1075,7 +1097,7 @@ dialog h3 {
   right: 16px;
   bottom: 60px;
   display: grid;
-  grid-template-columns: repeat(3, 46px);
+  grid-template-columns: repeat(3, 44px);
   gap: 6px;
   touch-action: none;
   user-select: none;
@@ -1084,9 +1106,9 @@ dialog h3 {
 .walk-pad button {
   display: grid;
   place-items: center;
-  height: 46px;
+  height: 44px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: rgb(255 255 255 / 82%);
   box-shadow: var(--shadow);
 }
@@ -1135,7 +1157,7 @@ dialog h3 {
 }
 
 .slider input {
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 
 /* Notes ------------------------------------------------------------------- */
@@ -1196,20 +1218,20 @@ dialog h3 {
 
 .list th,
 .list td {
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
 .list thead th {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .list .heading > * {
   padding-top: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .list .number {
@@ -1267,16 +1289,16 @@ dialog h3 {
 .styles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 8px;
 }
 
 .styles button {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 6px;
+  gap: 4px;
+  padding: 4px 4px 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: none;
   font-size: 13px;
   text-align: left;
@@ -1305,13 +1327,13 @@ dialog h3 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .check input {
   width: auto;
   height: auto;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 
 /* Exports ----------------------------------------------------------------- */
@@ -1319,8 +1341,8 @@ dialog h3 {
 .options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 10px;
-  margin: 14px 0 4px;
+  gap: 12px;
+  margin: 16px 0 4px;
   padding: 0;
   list-style: none;
 }
@@ -1329,11 +1351,12 @@ dialog h3 {
   display: grid;
   grid-template-columns: auto 1fr;
   column-gap: 12px;
+  align-content: start;
   width: 100%;
   height: 100%;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: none;
   text-align: left;
 }
@@ -1352,16 +1375,16 @@ dialog h3 {
 }
 
 .options strong {
-  font-weight: 620;
+  font-weight: 600;
 }
 
 .options small {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .done {
-  margin-top: 10px;
+  margin-top: 12px;
   font-weight: 600;
 }
 
@@ -1420,12 +1443,12 @@ dialog h3 {
 .keys {
   columns: 2 280px;
   column-gap: 32px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .keys section {
   break-inside: avoid;
-  padding-bottom: 14px;
+  padding-bottom: 16px;
 }
 
 .keys dl {
@@ -1441,7 +1464,7 @@ dialog h3 {
   border-radius: 4px;
   background: var(--ground);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 /* Small screens ----------------------------------------------------------- */
@@ -1568,7 +1591,45 @@ dialog h3 {
   }
 
   dialog .content {
-    padding: 14px 16px;
+    padding: 16px 16px;
+  }
+}
+
+/* Fingers need more room than a pointer. */
+@media (pointer: coarse) {
+  .icon-button,
+  .zoom-controls button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .button,
+  .segmented button,
+  .scene-controls button,
+  .scene-controls .time,
+  .floors > button,
+  .search input,
+  .field input,
+  .field select,
+  .ideas select,
+  .topbar select {
+    height: 44px;
+  }
+
+  .search svg {
+    top: 14px;
+  }
+
+  .chips button {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
   }
 }
 

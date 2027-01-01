@@ -58,7 +58,7 @@ function Content() {
         <li>
           <button type="button" className="card" onClick={() => openNew(emptyHome())}>
             <span className="blank">
-              <Plus size={28} />
+              <Plus size={20} />
             </span>
             <strong>Empty plan</strong>
             <small>Draw your own rooms</small>
@@ -125,7 +125,7 @@ function HomeCard({ saved, current }: { saved: SavedHome; current: boolean }) {
           onBlur={() => setConfirming(false)}
           onClick={() => (confirming ? removeHome(saved.id) : setConfirming(true))}
         >
-          {confirming ? 'Delete for good?' : <Trash2 size={15} />}
+          {confirming ? 'Delete for good?' : <Trash2 size={16} />}
         </button>
       )}
     </li>

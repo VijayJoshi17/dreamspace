@@ -54,6 +54,10 @@ test('place and move furniture with the pointer', async ({ page }) => {
   await start(page, /Studio/);
   const before = await items(page).count();
   await page.keyboard.press('f');
+  await page.getByRole('button', { name: /^Plants/ }).click();
+  await expect(page.getByRole('button', { name: 'Cactus' })).toBeVisible();
+  await page.getByRole('button', { name: 'All categories' }).click();
+  await expect(page.getByRole('button', { name: /^Plants/ })).toBeFocused();
   await page.getByLabel('Search the catalogue').fill('armchair');
   await page.getByRole('button', { name: 'Armchair' }).click();
   const box = (await plan(page).first().boundingBox())!;
@@ -146,6 +150,7 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(fits)).toBe(true);
     const before = await items(page).count();
     await page.getByRole('navigation').getByRole('button', { name: 'Furnish' }).tap();
+    await page.getByRole('button', { name: /^Living/ }).tap();
     await page.locator('.tile').first().tap();
     const box = (await plan(page).first().boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);

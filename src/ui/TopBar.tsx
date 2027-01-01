@@ -35,7 +35,7 @@ export function TopBar() {
           disabled={!canUndo}
           onClick={undo}
         >
-          <Undo2 size={18} />
+          <Undo2 size={16} />
         </button>
         <button
           type="button"
@@ -45,7 +45,7 @@ export function TopBar() {
           disabled={!canRedo}
           onClick={redo}
         >
-          <Redo2 size={18} />
+          <Redo2 size={16} />
         </button>
       </div>
       <div className="segmented" role="group" aria-label="View">
@@ -75,7 +75,7 @@ export function TopBar() {
         title="Keyboard shortcuts (?)"
         onClick={() => openDialog('keys')}
       >
-        <Keyboard size={18} />
+        <Keyboard size={16} />
       </button>
       <select
         aria-label="Units"

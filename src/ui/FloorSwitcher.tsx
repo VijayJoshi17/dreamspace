@@ -28,7 +28,7 @@ export function FloorSwitcher() {
           applyHome(addFloor, (home) => home.floors.at(-1)!);
         }}
       >
-        <Plus size={15} /> Add floor
+        <Plus size={16} /> Add floor
       </button>
       {[...floors].reverse().map((floor) =>
         editing && floor === current ? (
@@ -59,7 +59,7 @@ export function FloorSwitcher() {
                   applyHome((home) => removeFloor(home, floor.id));
                 }}
               >
-                <Trash2 size={15} />
+                <Trash2 size={16} />
               </button>
             )}
           </div>

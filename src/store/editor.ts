@@ -1,3 +1,4 @@
+import type { Category } from '../catalog/furniture';
 import { create } from 'zustand';
 import { createItem } from '../catalog/placing';
 import { itemType } from '../catalog/furniture';
@@ -56,6 +57,8 @@ interface EditorStore {
   /** The line marked on the picture to set its scale. */
   line: [Point, Point] | null;
   panel: PanelName | null;
+  /** The part of the catalogue that is open, or null for the overview. */
+  category: Category | null;
   /** A window that is open over the app. */
   dialog: 'list' | 'export' | 'keys' | null;
   /** The door or window that a click would place, shown in both views. */
@@ -77,6 +80,7 @@ interface EditorStore {
   setLine: (line: [Point, Point] | null) => void;
   setDialog: (dialog: EditorStore['dialog']) => void;
   setPanel: (panel: PanelName | null) => void;
+  setCategory: (category: Category | null) => void;
   setGhost: (ghost: Opening | null) => void;
   setGhostItem: (item: Item | null) => void;
   startPlacing: (type: string) => void;
@@ -95,6 +99,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   draft: null,
   line: null,
   panel: null,
+  category: null,
   dialog: null,
   ghost: null,
   ghostItem: null,
@@ -123,6 +128,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setDraft: (draft) => set({ draft }),
   setLine: (line) => set({ line, draft: null }),
   setDialog: (dialog) => set({ dialog }),
+  setCategory: (category) => set({ category }),
   setPanel: (panel) =>
     set({ panel, tool: { type: 'select' }, draft: null, line: null, ghost: null, ghostItem: null }),
   setGhost: (ghost) => set({ ghost }),
