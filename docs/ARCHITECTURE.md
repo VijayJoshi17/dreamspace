@@ -72,10 +72,10 @@ src/catalog   furniture definitions and materials
 src/plan      2D editor (SVG)
 src/scene     3D view
 src/ui        panels, toolbar, inspector
+e2e           browser tests of the main journeys
 ```
 
-## Out of scope for the first version
+## Not there yet
 
-Multiple storeys, roofs, curved walls, photorealistic rendering, accounts and
-real-time collaboration. The document carries a version number so these can be
-added with a migration.
+Curved walls, photorealistic rendering, accounts and real-time collaboration.
+The document carries a version number so these can be added with a migration.

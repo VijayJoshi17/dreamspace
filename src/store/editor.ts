@@ -57,7 +57,7 @@ interface EditorStore {
   line: [Point, Point] | null;
   panel: PanelName | null;
   /** A window that is open over the app. */
-  dialog: 'list' | 'export' | null;
+  dialog: 'list' | 'export' | 'keys' | null;
   /** The door or window that a click would place, shown in both views. */
   ghost: Opening | null;
   /** The furniture that a click would place. */
@@ -83,7 +83,8 @@ interface EditorStore {
 }
 
 export const useEditor = create<EditorStore>()((set, get) => ({
-  view: 'split',
+  // Two views side by side need more room than a phone has.
+  view: globalThis.matchMedia?.('(max-width: 760px)').matches ? 'plan' : 'split',
   cutaway: true,
   exterior: false,
   hour: 14,

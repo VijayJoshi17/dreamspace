@@ -8,13 +8,14 @@ export function Hint() {
   const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
   const walking = useWalk((s) => s.walker !== null);
   let text: string | null = null;
+  // Left out on touch screens, where there is usually no keyboard.
+  let keys = '';
   if (walking) {
-    text =
-      'Drag to look around. Walk with W A S D or the arrow keys, Shift to hurry, Esc to leave.';
+    text = 'Drag to look around.';
+    keys = 'Walk with W A S D or the arrow keys, Shift to hurry, Esc to leave.';
   } else if (tool.type === 'wall') {
-    text = draft
-      ? 'Click to place the next corner, or type a length and press Enter. Esc to finish.'
-      : 'Click where the wall starts.';
+    text = draft ? 'Click to place the next corner.' : 'Click where the wall starts.';
+    if (draft) keys = 'Or type a length and press Enter. Esc to finish.';
   } else if (tool.type === 'room') {
     text = draft ? 'Click the opposite corner.' : 'Drag out a rectangle for the room.';
   } else if (tool.type === 'measure') {
@@ -22,9 +23,11 @@ export function Hint() {
   } else if (tool.type === 'label') {
     text = 'Click where the text goes.';
   } else if (tool.type === 'opening') {
-    text = 'Click a wall to place it. Esc to stop.';
+    text = 'Click a wall to place it.';
+    keys = 'Esc to stop.';
   } else if (tool.type === 'item') {
-    text = 'Click to place it. Q and E rotate, Shift-click places several, Esc to stop.';
+    text = 'Click to place it.';
+    keys = 'Q and E rotate, Shift-click places several, Esc to stop.';
   } else if (tool.type === 'trace') {
     text =
       tool.mode === 'move'
@@ -38,7 +41,7 @@ export function Hint() {
   return (
     text && (
       <p className="canvas-hint" role="status">
-        {text}
+        {text} {keys && <span>{keys}</span>}
       </p>
     )
   );

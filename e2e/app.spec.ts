@@ -1,0 +1,154 @@
+import { readFile } from 'node:fs/promises';
+import { devices, expect, test, type Page } from '@playwright/test';
+
+const plan = (page: Page) =>
+  page.getByRole('img', { name: 'Floor plan' }).or(page.getByLabel('Floor plan'));
+const items = (page: Page) => page.locator('.plan-canvas [data-kind="item"]');
+const view = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'View' }).getByRole('button', { name, exact: true }).click();
+
+/** Starts from a template, on the plan alone as that is quicker to draw. */
+async function start(page: Page, template: RegExp) {
+  await page.goto('/');
+  await page.getByRole('button', { name: template }).click();
+  await view(page, 'Plan');
+}
+
+test.beforeEach(({ page }) => {
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+});
+
+test('draw a room, furnish it, and find it again after a reload', async ({ page }) => {
+  await start(page, /Empty plan/);
+  await page.keyboard.press('r');
+  const box = (await plan(page).first().boundingBox())!;
+  const at = (x: number, y: number) => [box.x + box.width * x, box.y + box.height * y] as const;
+  await page.mouse.click(...at(0.35, 0.3));
+  await page.mouse.move(...at(0.6, 0.6));
+  await page.mouse.click(...at(0.65, 0.7));
+  await page.keyboard.press('v');
+  await page.mouse.click(...at(0.45, 0.4));
+
+  const inspector = page.locator('.inspector');
+  await inspector.getByLabel('Name').fill('Bedroom');
+  await page.keyboard.press('Enter');
+  await inspector.getByRole('button', { name: 'Furnish' }).click();
+  await expect(items(page).first()).toBeVisible();
+  const count = await items(page).count();
+  expect(count).toBeGreaterThan(3);
+
+  await page.keyboard.press('Control+z');
+  await expect(items(page)).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(items(page)).toHaveCount(count);
+
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(items(page)).toHaveCount(count);
+  await expect(page.locator('.plan-canvas')).toContainText('Bedroom');
+});
+
+test('place and move furniture with the pointer', async ({ page }) => {
+  await start(page, /Studio/);
+  const before = await items(page).count();
+  await page.keyboard.press('f');
+  await page.getByLabel('Search the catalogue').fill('armchair');
+  await page.getByRole('button', { name: 'Armchair' }).click();
+  const box = (await plan(page).first().boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x - 10, middle.y);
+  await page.mouse.click(middle.x, middle.y);
+  await expect(items(page)).toHaveCount(before + 1);
+
+  const chair = page.locator('.plan-canvas [data-kind="item"].selected');
+  const from = (await chair.boundingBox())!;
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x - 60, middle.y - 30, { steps: 5 });
+  await page.mouse.up();
+  const to = (await chair.boundingBox())!;
+  expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(20);
+  expect(to.width).toBeCloseTo(from.width, 0);
+});
+
+test('furnish with the keyboard alone', async ({ page }) => {
+  await start(page, /Studio/);
+  const before = await items(page).count();
+  await page.keyboard.press('f');
+  await page.getByLabel('Search the catalogue').fill('armchair');
+  await page.getByRole('button', { name: 'Armchair' }).press('Enter');
+  await expect(items(page)).toHaveCount(before + 1);
+  const chair = page.locator('.plan-canvas [data-kind="item"].selected');
+  const from = (await chair.boundingBox())!;
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+  expect((await chair.boundingBox())!.x).toBeLessThan(from.x - 5);
+  await page.keyboard.press('Delete');
+  await expect(items(page)).toHaveCount(before);
+  await page.keyboard.press('n');
+  await expect(page.locator('.inspector')).toBeVisible();
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('see the home in 3D and walk through it', async ({ page }) => {
+  await start(page, /Studio/);
+  await view(page, '3D');
+  const scene = page.getByRole('region', { name: '3D view' });
+  await expect(scene.locator('canvas')).toBeVisible();
+  await scene.getByRole('button', { name: 'Walk' }).click();
+  await expect(page.locator('.walk-pad')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.walk-pad')).toHaveCount(0);
+});
+
+test('export a design, open it again and share it', async ({ page, browser }) => {
+  await start(page, /Studio/);
+  const count = await items(page).count();
+  await page.getByRole('button', { name: 'Export' }).click();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Design file/ }).click(),
+  ]);
+  const path = (await file.path())!;
+  expect(JSON.parse(await readFile(path, 'utf8')).version).toBe(1);
+  const [drawing] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Plan as a drawing/ }).click(),
+  ]);
+  expect(await readFile((await drawing.path())!, 'utf8')).toContain('<svg');
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: /Link to share/ }).click();
+  await expect(page.getByText('The link was copied.')).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const other = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const friend = await other.newPage();
+  await friend.goto(link);
+  await expect(items(friend)).toHaveCount(count);
+  await friend.getByRole('button', { name: 'Homes' }).click();
+  await friend.locator('input[type=file]').setInputFiles(path);
+  await expect(items(friend)).toHaveCount(count);
+  await other.close();
+});
+
+test.describe('on a phone', () => {
+  const { viewport, userAgent, isMobile, hasTouch } = devices['Pixel 7'];
+  test.use({ viewport, userAgent, isMobile, hasTouch });
+
+  test('furniture can be placed with a finger', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Studio/ }).tap();
+    const fits = () => document.documentElement.scrollWidth <= window.innerWidth;
+    expect(await page.evaluate(fits)).toBe(true);
+    const before = await items(page).count();
+    await page.getByRole('navigation').getByRole('button', { name: 'Furnish' }).tap();
+    await page.locator('.tile').first().tap();
+    const box = (await plan(page).first().boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(items(page)).toHaveCount(before + 1);
+  });
+});

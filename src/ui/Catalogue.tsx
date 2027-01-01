@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { CATEGORIES, ITEMS, searchItems, type Category, type ItemType } from '../catalog/furniture';
 import { OPENINGS, type OpeningPreset } from '../catalog/openings';
 import { formatLength } from '../model/units';
+import { addInRoom } from '../store/actions';
 import { useEditor } from '../store/editor';
 import { TracePanel } from './TracePanel';
 import { useThumbnail } from './useThumbnail';
@@ -122,7 +123,8 @@ function ItemTile({ item }: { item: ItemType }) {
       type="button"
       className="tile"
       aria-pressed={placing}
-      onClick={() => startPlacing(item.id)}
+      // From the keyboard there is no pointer to choose a place with.
+      onClick={(e) => (e.detail === 0 ? addInRoom(item.id) : startPlacing(item.id))}
     >
       <span className="thumbnail">{image && <img src={image} alt="" />}</span>
       <span>{item.name}</span>
