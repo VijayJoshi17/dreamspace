@@ -101,11 +101,15 @@ export function quantities(home: Home): Line[] {
       const type = itemType(item.type);
       if (!type) continue;
       const { product } = item;
-      const priceKey = `Furniture/${type.id}`;
+      // Cabinets of another width have another price.
+      const sized = type.category === 'Kitchen' && 'fronts' in type.slots;
+      const wide = Math.round(item.width * 1000) / 10;
+      const other = sized && Math.abs(item.width - type.size[0]) > 0.0005;
+      const priceKey = `Furniture/${type.id}${other ? ` ${wide} cm` : ''}`;
       const key = product
-        ? JSON.stringify([type.id, product.name, product.link, product.price, product.owned])
+        ? JSON.stringify([priceKey, product.name, product.link, product.price, product.owned])
         : priceKey;
-      const name = product?.name ?? type.name;
+      const name = product?.name ?? (sized ? `${type.name}, ${wide} cm` : type.name);
       count(key, { priceKey, group: 'Furniture', name, unit: 'piece', items: [], product }, 1);
       lines.get(key)!.items!.push(item.id);
     }

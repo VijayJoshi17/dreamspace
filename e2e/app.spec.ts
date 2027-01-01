@@ -155,6 +155,24 @@ test('try another version and compare the two', async ({ page }) => {
   await expect(page.getByLabel('Name of this home')).toHaveValue('Studio');
 });
 
+test('plan a kitchen that fits the room', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Family house/ }).click();
+  await page.getByRole('button', { name: 'Furnish', exact: true }).click();
+  await page.getByRole('button', { name: /^Kitchen/ }).click();
+  await page.getByRole('button', { name: 'Plan a kitchen' }).click();
+  await page.getByRole('button', { name: 'L-shape' }).click();
+  const panel = page.getByRole('complementary', { name: 'Plan a kitchen' });
+  await expect(panel.getByText('Corner cabinet, 95 cm')).toBeVisible();
+  await panel.getByLabel('Dishwasher').uncheck();
+  await expect(panel.getByText('Dishwasher, 60 cm')).toBeHidden();
+  await panel.getByRole('button', { name: 'Navy' }).click();
+  await expect(panel.getByRole('button', { name: 'Navy' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByText('Corner cabinet, 95 cm')).toHaveCount(2);
+});
+
 test('the layout check finds a blocked door and solves it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Empty plan/ }).click();

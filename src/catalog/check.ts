@@ -203,6 +203,24 @@ function floorShapes(item: Item): Point[][] {
   return covered >= steps * steps * 0.7 ? [footprint(item)] : parts.map((p) => p.shape);
 }
 
+/** Whether something stands on the floor and is in the way. */
+const isStanding = (i: Item) => {
+  const type = itemType(i.type);
+  return (
+    !!type &&
+    !type.passable &&
+    i.type !== 'stairs' &&
+    i.elevation < 1.2 &&
+    i.elevation + i.height > 0.2
+  );
+};
+
+/** What is taken by things that are not easily moved. */
+export const standingShapes = (design: Design): Point[][] =>
+  Object.values(design.items)
+    .filter((i) => (isStanding(i) || i.type === 'stairs') && !CHAIRS.has(i.type))
+    .flatMap(floorShapes);
+
 interface Obstacle {
   item?: Item;
   shape: Point[];
@@ -234,13 +252,7 @@ class Checker {
   ) {
     this.rooms = roomShapes(design);
     this.items = Object.values(design.items).filter((i) => itemType(i.type));
-    this.standing = this.items.filter(
-      (i) =>
-        !itemType(i.type)!.passable &&
-        i.type !== 'stairs' &&
-        i.elevation < 1.2 &&
-        i.elevation + i.height > 0.2,
-    );
+    this.standing = this.items.filter(isStanding);
     this.walls = wallBlocks(design).map((b) => ({ shape: blockShape(b) }));
     this.obstacles = [
       ...this.walls,
@@ -438,7 +450,7 @@ class Checker {
       (o) => o.kind === 'door' && openingPreset(o.style).hinged && this.design.walls[o.wall],
     );
     const hits = (o: Opening) => {
-      const leaves = swings(this.design, o);
+      const leaves = doorSwings(this.design, o);
       return this.standing.filter(
         (i) =>
           i.elevation < o.sill + o.height &&
@@ -470,13 +482,13 @@ class Checker {
             : 'It cannot open all the way. Move the furniture, or use a sliding door',
         items: blocking.map((i) => i.id),
         opening: o.id,
-        areas: swings(this.design, o),
+        areas: doorSwings(this.design, o),
         fix: way && { label: way[0], change: (d) => updateOpening(d, o.id, way[1]) },
       });
     }
     doors.forEach((a, n) => {
       for (const b of doors.slice(n + 1)) {
-        const [p, q] = [swings(this.design, a), swings(this.design, b)];
+        const [p, q] = [doorSwings(this.design, a), doorSwings(this.design, b)];
         if (!p.some((s) => q.some((t) => overlap(s, t, 0.05)))) continue;
         this.issues.push({
           id: `doors ${a.id} ${b.id}`,
@@ -593,8 +605,11 @@ class Checker {
         const room = this.roomAt(item);
         if (!rule.ids.includes(item.type) || !room) continue;
         const half = item.width / 2 - 0.02;
-        const strip = (depth: number) =>
-          localBox(item, -half, item.depth / 2, half, item.depth / 2 + depth);
+        // A corner cabinet opens where its two arms meet.
+        const arm = item.type === 'corner-cabinet' ? Math.min(0.6, item.width * 0.63) : null;
+        const left = arm === null ? -half : arm - half + 0.08;
+        const front = arm === null ? item.depth / 2 : arm - item.depth / 2;
+        const strip = (depth: number) => localBox(item, left, front, half, front + depth);
         const free = this.free(
           strip,
           rule.comfort,
@@ -722,7 +737,7 @@ function frameOf(design: Design, o: Opening): Point & { rotation: number } {
 }
 
 /** The floor that the leaves of a hinged door sweep over. */
-function swings(design: Design, o: Opening): Point[][] {
+export function doorSwings(design: Design, o: Opening): Point[][] {
   const at = frameOf(design, o);
   const half = o.width / 2;
   const side = o.swing === 'left' ? -1 : 1;

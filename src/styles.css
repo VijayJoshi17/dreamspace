@@ -1682,6 +1682,67 @@ a.button {
   accent-color: var(--ink);
 }
 
+/* Kitchen planner --------------------------------------------------------- */
+
+.kitchen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 2px 4px 12px;
+  overflow-y: auto;
+}
+
+/* Scrolls instead of squeezing what is in it. */
+.kitchen > * {
+  flex-shrink: 0;
+}
+
+.kitchen .check {
+  margin: 0;
+}
+
+.shapes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.shapes svg {
+  width: 48px;
+  height: 36px;
+  margin: 8px auto 4px;
+}
+
+.shapes path {
+  fill: var(--muted);
+}
+
+.shapes button[aria-pressed='true'] path {
+  fill: var(--ink);
+}
+
+.shapes button:disabled {
+  opacity: 0.5;
+}
+
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.parts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Exports ----------------------------------------------------------------- */
 
 .options {

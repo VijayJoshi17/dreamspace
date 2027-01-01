@@ -169,6 +169,24 @@ export const KITCHEN: ItemType[] = [
     slots: kitchenSlots,
   },
   {
+    id: 'kitchen-filler',
+    name: 'Filler panel',
+    category: 'Kitchen',
+    keywords: 'gap strip worktop',
+    size: [0.05, 0.6, 0.9],
+    againstWall: true,
+    build: (w, d, h) => [
+      box('body', [0, 0, -0.03], [w, 0.1, d - 0.08]),
+      box('fronts', [0, 0.1, 0], [w, h - 0.14, d]),
+      box('worktop', [0, h - 0.04, 0.01], [w, 0.04, d + 0.02]),
+    ],
+    slots: {
+      fronts: kitchenSlots.fronts,
+      body: kitchenSlots.body,
+      worktop: kitchenSlots.worktop,
+    },
+  },
+  {
     id: 'hob-unit',
     name: 'Hob and oven unit',
     category: 'Kitchen',
