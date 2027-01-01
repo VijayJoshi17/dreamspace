@@ -59,8 +59,19 @@ document live but records a single history step.
 ### Saving: in the browser first, on a server later
 The site is static, and homes are kept in IndexedDB. Only `src/store/storage.ts`
 knows that: it lists, saves and deletes whole homes, and refuses to overwrite a
-newer copy. Saving online can take its place behind the same functions. That
-needs accounts and a host for the data, which are still to be chosen.
+newer copy.
+
+### Accounts: the browser stays in charge, Supabase keeps a copy
+Everything works without an account and without a connection. For those who sign
+in, `src/store/sync.ts` compares the homes here with those online and sends or
+fetches what differs. Each home online has a revision, and a write only succeeds
+if it names the latest one. A home changed in two places is kept twice. Deleting
+leaves an empty row behind, so an account that looks empty by mistake never
+deletes anything here.
+
+People sign in with a link by email, which only works in the browser that asked
+for it. Who may see what is decided in the database, by `supabase/schema.sql`.
+[ONLINE.md](ONLINE.md) has the setup. Without it there is no sign-in button.
 
 ## Conventions
 
@@ -90,10 +101,11 @@ src/catalog   furniture definitions and materials; `parts.ts` has the shapes,
 src/plan      2D editor (SVG)
 src/scene     3D view
 src/ui        panels, toolbar, inspector
+supabase      the database for homes saved online
 e2e           browser tests of the main journeys
 ```
 
 ## Not there yet
 
-Curved walls, photorealistic rendering, accounts and real-time collaboration.
+Curved walls, photorealistic rendering and real-time collaboration.
 The document carries a version number so these can be added with a migration.

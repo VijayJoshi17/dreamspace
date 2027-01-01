@@ -1,8 +1,10 @@
-import { FileUp, Plus, Trash2 } from 'lucide-react';
+import { FileUp, Plus, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TEMPLATES } from '../catalog/templates';
 import { emptyHome } from '../model/home';
+import { useAccount } from '../store/account';
 import { useDesign } from '../store/design';
+import { ONLINE } from '../store/online';
 import {
   importFile,
   openNew,
@@ -33,6 +35,7 @@ export function ProjectsDialog() {
 function Content() {
   const homes = useProjects((s) => s.homes);
   const notice = useProjects((s) => s.notice);
+  const user = useAccount((s) => s.user);
   const current = useDesign((s) => s.home.id);
   // Building the templates takes a moment, so only once per opening.
   const [templates] = useState(() => TEMPLATES.map((t) => ({ ...t, home: t.build() })));
@@ -81,8 +84,24 @@ function Content() {
           <FileUp size={16} /> Open a file
         </button>
         <p className="hint">
-          Homes are kept in this browser. Export a design file to back one up or move it.
+          {user
+            ? `Homes are saved online for ${user.email}.`
+            : ONLINE
+              ? 'Homes are kept in this browser. Sign in to have them on every device.'
+              : 'Homes are kept in this browser. Export a design file to back one up or move it.'}
         </p>
+        {ONLINE && !user && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              useProjects.getState().setDialog(false);
+              useAccount.getState().setOpen(true);
+            }}
+          >
+            <UserRound size={16} /> Sign in
+          </button>
+        )}
         <input
           ref={file}
           type="file"

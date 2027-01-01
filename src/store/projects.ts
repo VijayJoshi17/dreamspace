@@ -5,7 +5,16 @@ import { fromShareHash, isShareHash } from '../model/share';
 import type { Home } from '../model/types';
 import { useDesign } from './design';
 import { useEditor } from './editor';
-import { deleteHome, listHomes, saveHome, type SavedHome } from './storage';
+import {
+  deleteHome,
+  deleteLink,
+  listHomes,
+  listLinks,
+  putLink,
+  saveHome,
+  type SavedHome,
+} from './storage';
+import type { Local } from './sync';
 
 const LAST = 'dreamspace.last';
 const DELAY = 400;
@@ -15,6 +24,8 @@ interface ProjectStore {
   /** Whether the saved homes have been read. Nothing is written before that. */
   ready: boolean;
   status: 'saved' | 'saving' | 'failed';
+  /** Changes whenever something here was saved or deleted. */
+  savedAt: number;
   dialog: boolean;
   /** Something the user should know, such as a file that could not be read. */
   notice: string | null;
@@ -26,6 +37,7 @@ export const useProjects = create<ProjectStore>()((set) => ({
   homes: [],
   ready: false,
   status: 'saved',
+  savedAt: 0,
   dialog: false,
   notice: null,
   setDialog: (dialog) => set({ dialog }),
@@ -52,11 +64,12 @@ async function write(): Promise<void> {
     const known = saved?.home.id === home.id ? saved.updatedAt : null;
     const updatedAt = await saveHome(home, known);
     if (updatedAt === null) {
-      keepBoth(home);
+      keepBoth(home, 'in another tab');
       return write();
     }
     saved = { home, updatedAt };
     remember(home.id);
+    useProjects.setState({ savedAt: updatedAt });
     // More may have changed while this was being written.
     if (useDesign.getState().home === home) useProjects.setState({ status: 'saved' });
   } catch {
@@ -72,10 +85,11 @@ async function leave(): Promise<boolean> {
   return window.confirm(`“${home.name}” could not be saved. Leave it and lose your changes?`);
 }
 
-/** Another tab changed the same home: carry on in a copy, losing neither. */
-function keepBoth(home: Home) {
-  const name = `${home.name} (copy)`.slice(0, 120);
-  const copy = { id: newId(), name };
+const copyOf = (home: Home) => ({ id: newId(), name: `${home.name} (copy)`.slice(0, 120) });
+
+/** The same home was changed elsewhere: carry on in a copy, losing neither. */
+function keepBoth(home: Home, where: string) {
+  const copy = copyOf(home);
   const rename = <T extends { home: Home }>(s: T): T => ({ ...s, home: { ...s.home, ...copy } });
   // Undoing must stay in the copy as well.
   useDesign.setState(({ past, future }) => ({
@@ -84,7 +98,7 @@ function keepBoth(home: Home) {
     future: future.map(rename),
   }));
   useProjects.setState({
-    notice: `“${home.name}” was changed in another tab, so this one is now a copy.`,
+    notice: `“${home.name}” was changed ${where}, so this one is now a copy.`,
   });
 }
 
@@ -136,8 +150,52 @@ export async function refreshHomes() {
 
 export async function removeHome(id: string) {
   await deleteHome(id);
+  useProjects.setState({ savedAt: Date.now() });
   await refreshHomes();
 }
+
+const isOpen = (id: string) => useDesign.getState().home.id === id;
+/** Whether the open home has changes that are not saved yet, or is being changed. */
+const isBusy = () => {
+  const { home, base } = useDesign.getState();
+  return base !== null || home !== saved?.home;
+};
+
+/** The homes in this browser for saving online, which may replace the open one. */
+export const localHomes: Local = {
+  list: listHomes,
+  links: listLinks,
+  link: putLink,
+  unlink: deleteLink,
+  async put(home, updatedAt, known) {
+    if (isOpen(home.id) && isBusy()) return null;
+    const time = await saveHome(home, known, updatedAt);
+    // If it was changed just now, saving it next will make a copy.
+    if (time !== null && isOpen(home.id) && !isBusy()) {
+      const floor = useDesign.getState().design.id;
+      saved = { home, updatedAt: time };
+      useDesign.getState().load(home);
+      if (home.floors.some((f) => f.id === floor)) useDesign.getState().goToFloor(floor);
+    }
+    return time;
+  },
+  async copy({ home }) {
+    if (!isOpen(home.id)) {
+      await saveHome({ ...home, ...copyOf(home) }, null);
+      return true;
+    }
+    if (isBusy()) return false;
+    keepBoth(home, 'on another device');
+    await save();
+    return !isOpen(home.id) && !isBusy();
+  },
+  async remove({ id, updatedAt }) {
+    // What is on the screen stays until another home is opened.
+    if (isOpen(id)) return;
+    await deleteHome(id, updatedAt);
+    await deleteLink(id);
+  },
+};
 
 /** Opens the home in a shared link as a new one, next to those already here. */
 async function openShared() {

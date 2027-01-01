@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { PlanView } from './plan/PlanView';
 import { useEditor } from './store/editor';
+import { AccountDialog } from './ui/AccountDialog';
 import { Catalogue } from './ui/Catalogue';
 import { ExportDialog } from './ui/ExportDialog';
 import { FloorSwitcher } from './ui/FloorSwitcher';
@@ -24,6 +25,7 @@ export function App() {
     <div className="app">
       <TopBar />
       <ProjectsDialog />
+      <AccountDialog />
       <ShoppingList />
       <ExportDialog />
       <ShortcutsDialog />

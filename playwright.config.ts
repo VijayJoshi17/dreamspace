@@ -19,6 +19,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npm run preview -- --strictPort',
     url: 'http://localhost:4173',
+    // Nothing is there. The tests answer in its place, and never touch real accounts.
+    env: { VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_KEY: 'test' },
     reuseExistingServer: !process.env.CI,
   },
 });
