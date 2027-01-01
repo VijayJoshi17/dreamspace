@@ -1,22 +1,52 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, events, useThree } from '@react-three/fiber';
 import { Box, Scan } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NeutralToneMapping, type Object3D, type PerspectiveCamera } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { footprint } from '../catalog/placing';
 import { bounds } from '../model/geometry';
+import { floorElevation, stairwells } from '../model/home';
 import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { Items, PlacementSurface } from './Items';
 import { Lighting } from './Lighting';
 import { Rooms } from './Rooms';
-import { Walls } from './Walls';
+import { SlabEdges, Walls } from './Walls';
 
 const SKY = '#e6ecee';
 
 function isShown(object: Object3D | null): boolean {
-  return object === null || (object.visible && isShown(object.parent));
+  return object === null || (object.visible && !object.userData.inert && isShown(object.parent));
+}
+
+/** Everything up to the current floor; only that one reacts to the pointer. */
+function Floors() {
+  const home = useDesign((s) => s.home);
+  const design = useDesign((s) => s.design);
+  const cutaway = useEditor((s) => s.cutaway);
+  const current = home.floors.indexOf(design);
+  return home.floors.slice(0, current + 1).map((floor, i) => {
+    const above = i < current ? home.floors[i + 1] : undefined;
+    return (
+      <group
+        key={floor.id}
+        position-y={floorElevation(home, i)}
+        userData={{ inert: i !== current }}
+      >
+        {i > 0 && <SlabEdges design={floor} />}
+        <Rooms
+          design={floor}
+          floorHoles={stairwells(home.floors[i - 1], floor, footprint)}
+          ceilingHoles={above ? stairwells(floor, above, footprint) : []}
+        />
+        <Walls design={floor} cutaway={cutaway && i === current} />
+        <Items design={floor} current={i === current} />
+        {i === current && <PlacementSurface />}
+      </group>
+    );
+  });
 }
 
 /** The middle of the home and the distance to its furthest corner. */
@@ -38,6 +68,8 @@ export function SceneView() {
   const setCutaway = useEditor((s) => s.setCutaway);
   const [frame, setFrame] = useState(0);
   const extent = useExtent(design);
+  const homeId = useDesign((s) => s.home.id);
+  const elevation = useDesign((s) => floorElevation(s.home, s.home.floors.indexOf(s.design)));
   const empty = Object.keys(design.walls).length === 0;
 
   return (
@@ -59,16 +91,17 @@ export function SceneView() {
       >
         <color attach="background" args={[SKY]} />
         <fog attach="fog" args={[SKY, extent.radius * 8, extent.radius * 20]} />
-        <Lighting extent={extent} />
+        <Lighting extent={extent} elevation={elevation} />
         <mesh rotation-x={-Math.PI / 2} position={[extent.x, -0.02, extent.y]} receiveShadow>
           <circleGeometry args={[extent.radius * 20, 48]} />
           <meshStandardMaterial color="#bcc5c4" roughness={1} envMapIntensity={0.5} />
         </mesh>
-        <Rooms design={design} />
-        <Walls design={design} />
-        <Items design={design} />
-        <PlacementSurface />
-        <Framing extent={extent} request={`${design.id} ${empty} ${frame}`} />
+        <Floors />
+        <Framing
+          extent={extent}
+          elevation={elevation}
+          request={`${homeId} ${empty && elevation === 0} ${frame}`}
+        />
       </Canvas>
 
       <div className="scene-controls">
@@ -91,7 +124,16 @@ export function SceneView() {
 }
 
 /** Orbit controls that show the whole home whenever `request` changes. */
-function Framing({ extent, request }: { extent: ReturnType<typeof useExtent>; request: string }) {
+function Framing({
+  extent,
+  elevation,
+  request,
+}: {
+  extent: ReturnType<typeof useExtent>;
+  elevation: number;
+  request: string;
+}) {
+  const height = useRef(elevation);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const aspect = useThree((s) => s.size.width / s.size.height);
@@ -101,15 +143,30 @@ function Framing({ extent, request }: { extent: ReturnType<typeof useExtent>; re
     const { x, y, radius } = extent;
     const vertical = Math.tan(((camera.fov / 2) * Math.PI) / 180);
     const halfAngle = Math.atan(vertical * Math.min(1, aspect));
-    const away = (0.85 * (Math.hypot(radius, 1.4) + 0.7)) / Math.sin(halfAngle);
+    const away =
+      ((aspect < 1.2 ? 1 : 0.85) * (Math.hypot(radius, 1.4) + 0.7)) / Math.sin(halfAngle);
     const direction = [0.42, 0.95, 0.85];
     const k = away / Math.hypot(...direction);
-    camera.position.set(x + direction[0]! * k, direction[1]! * k, y + direction[2]! * k);
-    controls.target.set(x, 0.6, y);
+    camera.position.set(
+      x + direction[0]! * k,
+      elevation + direction[1]! * k,
+      y + direction[2]! * k,
+    );
+    controls.target.set(x, elevation + 0.6, y);
     controls.update();
+    height.current = elevation;
     // Later changes to the home must not move the camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controls, camera, request]);
+
+  // Going up or down a floor keeps the same view of it.
+  useEffect(() => {
+    if (!controls || height.current === elevation) return;
+    camera.position.y += elevation - height.current;
+    controls.target.y += elevation - height.current;
+    controls.update();
+    height.current = elevation;
+  }, [controls, camera, elevation]);
 
   return (
     <OrbitControls

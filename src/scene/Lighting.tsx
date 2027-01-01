@@ -10,7 +10,7 @@ interface Extent {
 }
 
 /** Sun, sky and soft reflections, with shadows covering the whole home. */
-export function Lighting({ extent }: { extent: Extent }) {
+export function Lighting({ extent, elevation }: { extent: Extent; elevation: number }) {
   const { gl, scene, invalidate } = useThree();
   const sun = useRef<DirectionalLight>(null);
 
@@ -28,7 +28,7 @@ export function Lighting({ extent }: { extent: Extent }) {
   }, [gl, scene, invalidate]);
 
   const { x, y, radius } = extent;
-  const reach = radius + 3;
+  const reach = radius + 3 + elevation;
   useLayoutEffect(() => {
     const light = sun.current!;
     light.target.position.set(x, 0, y);

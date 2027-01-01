@@ -1,15 +1,15 @@
 import { normalise } from './operations';
-import { designSchema, type Design } from './types';
+import { homeSchema, type Design, type Home } from './types';
 
-/** Reads a design from untrusted JSON. Throws a readable error if it is unusable. */
-export function parseDesign(text: string): Design {
+/** Reads a home from untrusted JSON. Throws a readable error if it is unusable. */
+export function parseHome(text: string): Home {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
     throw new Error('This file is not a Dreamspace design.');
   }
-  const result = designSchema.safeParse(json);
+  const result = homeSchema.safeParse(json);
   if (!result.success) {
     const version = (json as { version?: unknown } | null)?.version;
     throw new Error(
@@ -18,7 +18,11 @@ export function parseDesign(text: string): Design {
         : 'This file is not a Dreamspace design.',
     );
   }
-  const design = result.data;
+  const home = result.data;
+  return { ...home, floors: home.floors.map(checkFloor) };
+}
+
+function checkFloor(design: Design): Design {
   for (const table of [design.walls, design.openings, design.rooms, design.items]) {
     for (const [key, entry] of Object.entries(table)) {
       if (entry.id !== key) throw new Error('This design file is damaged.');

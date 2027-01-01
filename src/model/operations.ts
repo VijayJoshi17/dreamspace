@@ -12,9 +12,8 @@ const TOLERANCE = 0.01;
 
 export const newId = () => crypto.randomUUID().slice(0, 13);
 
-export function emptyDesign(name = 'Untitled home'): Design {
+export function emptyDesign(name = 'Ground floor'): Design {
   return {
-    version: 1,
     id: newId(),
     name,
     points: {},

@@ -1311,7 +1311,7 @@ export const ITEMS: ItemType[] = [
     name: 'Staircase',
     category: 'Structure',
     keywords: 'steps',
-    size: [0.95, 3.2, 2.7],
+    size: [0.95, 3.2, 2.95],
     build: stairs,
     slots: { treads: slot('Treads', 'oak'), risers: slot('Risers', 'paint', '#efece5') },
   },
