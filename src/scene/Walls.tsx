@@ -58,14 +58,13 @@ function SlabEdge({ design, wall, outline }: Pick<Props, 'design' | 'wall' | 'ou
   const a = design.points[wall.a]!;
   const b = design.points[wall.b]!;
   const geometry = useGeometry(
-    () => wallGeometry(a, b, outline, SLAB),
+    () => wallGeometry(a, b, outline, SLAB, [], [false, false]),
     [a, b, JSON.stringify(outline)],
   );
-  const rim = materialFor(RIM);
   return (
     <mesh
       geometry={geometry}
-      material={[rim, rim, rim]}
+      material={[materialFor(wall.left), materialFor(wall.right), materialFor(RIM)]}
       position={[0, -SLAB - 0.001, 0]}
       castShadow
       receiveShadow
@@ -81,9 +80,17 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
   const a = design.points[wall.a]!;
   const b = design.points[wall.b]!;
 
+  // Hidden ends would leave a line of shadow where two walls meet.
+  const shows = (point: string) => {
+    const others = Object.values(design.walls).filter(
+      (w) => w !== wall && (w.a === point || w.b === point),
+    );
+    return others.length === 0 || others.some((w) => w.height < wall.height);
+  };
+  const [endA, endB] = [shows(wall.a), shows(wall.b)];
   const geometry = useGeometry(
-    () => wallGeometry(a, b, outline, wall.height, openings),
-    [a, b, JSON.stringify(outline), wall.height, JSON.stringify(openings)],
+    () => wallGeometry(a, b, outline, wall.height, openings, [endA, endB]),
+    [a, b, JSON.stringify(outline), wall.height, JSON.stringify(openings), endA, endB],
   );
   const stubGeometry = useGeometry(
     () => wallGeometry(a, b, outline, STUB_HEIGHT),

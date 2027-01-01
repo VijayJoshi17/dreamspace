@@ -34,6 +34,8 @@ interface EditorStore {
   view: View;
   /** Hides the outside walls between the camera and the rooms. */
   cutaway: boolean;
+  /** Shows the whole home from outside, with its roof. */
+  exterior: boolean;
   /** Time of day in the 3D view, in hours. */
   hour: number;
   units: Units;
@@ -49,6 +51,7 @@ interface EditorStore {
 
   setView: (view: View) => void;
   setCutaway: (cutaway: boolean) => void;
+  setExterior: (exterior: boolean) => void;
   setHour: (hour: number) => void;
   setUnits: (units: Units) => void;
   setTool: (tool: Tool) => void;
@@ -63,6 +66,7 @@ interface EditorStore {
 export const useEditor = create<EditorStore>()((set, get) => ({
   view: 'split',
   cutaway: true,
+  exterior: false,
   hour: 14,
   units: savedUnits(),
   tool: { type: 'select' },
@@ -74,6 +78,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
 
   setView: (view) => set({ view }),
   setCutaway: (cutaway) => set({ cutaway }),
+  setExterior: (exterior) => set({ exterior, selection: null }),
   setHour: (hour) => set({ hour }),
   setUnits: (units) => {
     try {

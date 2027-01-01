@@ -26,6 +26,8 @@ interface DesignStore extends Snapshot {
    * it was when the drag started, so passing over a wall leaves no trace.
    */
   preview: (change: (base: Design) => Design) => void;
+  /** The same for the home as a whole. */
+  previewHome: (change: (base: Home) => Home) => void;
   commit: () => void;
   cancel: () => void;
   undo: () => void;
@@ -77,6 +79,13 @@ export const useDesign = create<DesignStore>()((set, get) => {
       set((s) => {
         const base = s.base ?? snapshot(s);
         return { base, ...withFloor(base, change(base.design)) };
+      }),
+
+    previewHome: (change) =>
+      set((s) => {
+        const base = s.base ?? snapshot(s);
+        const home = change(base.home);
+        return { base, home, design: home.floors.find((f) => f.id === base.design.id)! };
       }),
 
     commit: () =>

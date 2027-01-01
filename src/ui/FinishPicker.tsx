@@ -1,7 +1,7 @@
 import { Pipette, RotateCcw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { finishColor, MATERIALS, PALETTE, type Use } from '../catalog/materials';
-import type { Design, Finish } from '../model/types';
+import type { Design, Finish, Home } from '../model/types';
 import { useDesign } from '../store/design';
 import { swatch } from './swatch';
 
@@ -9,13 +9,18 @@ interface Props {
   label: string;
   use: Use;
   value: Finish;
-  /** Puts the finish where it belongs in the design. */
-  set: (design: Design, finish: Finish) => Design;
+  /** Puts the finish where it belongs in the floor, or else in the home. */
+  set?: (design: Design, finish: Finish) => Design;
+  setHome?: (home: Home, finish: Finish) => Home;
 }
 
 /** Chooses a material and, if wanted, another colour for it. */
-export function FinishPicker({ label, use, value, set }: Props) {
-  const { apply, preview, commit } = useDesign.getState();
+export function FinishPicker({ label, use, value, set, setHome }: Props) {
+  const { apply, applyHome, preview, previewHome, commit } = useDesign.getState();
+  const choose = (finish: Finish, live = false) => {
+    if (set) (live ? preview : apply)((d) => set(d, finish));
+    else if (setHome) (live ? previewHome : applyHome)((h) => setHome(h, finish));
+  };
   const color = finishColor(value);
   const input = useRef<HTMLInputElement>(null);
 
@@ -38,7 +43,7 @@ export function FinishPicker({ label, use, value, set }: Props) {
             aria-label={m.name}
             aria-pressed={m.id === value.material}
             style={{ backgroundImage: swatch(m), backgroundColor: m.color }}
-            onClick={() => apply((d) => set(d, { material: m.id }))}
+            onClick={() => choose({ material: m.id })}
           />
         ))}
       </div>
@@ -51,7 +56,7 @@ export function FinishPicker({ label, use, value, set }: Props) {
             aria-label={`Colour ${c}`}
             aria-pressed={c === color.toLowerCase()}
             style={{ backgroundColor: c }}
-            onClick={() => apply((d) => set(d, { material: value.material, color: c }))}
+            onClick={() => choose({ material: value.material, color: c })}
           />
         ))}
       </div>
@@ -65,7 +70,7 @@ export function FinishPicker({ label, use, value, set }: Props) {
             value={color}
             onChange={(e) => {
               const picked = e.target.value;
-              preview((d) => set(d, { material: value.material, color: picked }));
+              choose({ material: value.material, color: picked }, true);
             }}
           />
         </label>
@@ -75,7 +80,7 @@ export function FinishPicker({ label, use, value, set }: Props) {
           title="Original colour"
           aria-label="Original colour"
           disabled={!value.color}
-          onClick={() => apply((d) => set(d, { material: value.material }))}
+          onClick={() => choose({ material: value.material })}
         >
           <RotateCcw size={15} />
         </button>

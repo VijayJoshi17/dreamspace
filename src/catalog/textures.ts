@@ -187,6 +187,29 @@ const scallops: Pattern = (u, v) => {
   return 1;
 };
 
+/** Rows of curved tiles, each row casting a shadow on the one below. */
+const pantiles: Pattern = (u, v) => {
+  const row = mod(v * 4, 1);
+  const across = mod(u * 5, 1);
+  const curve = 0.5 + 0.5 * Math.sin(across * 2 * Math.PI);
+  const tone = 0.92 + 0.08 * hash(mod(Math.floor(u * 5), 5), mod(Math.floor(v * 4), 4), 7);
+  return tone * (0.55 + 0.45 * curve ** 0.6) * mix(0.55, 1, step(0, 0.1, row));
+};
+
+/** Flat overlapping pieces of slightly different tones. */
+const shingles: Pattern = (u, v) => {
+  const row = Math.floor(v * 6);
+  const x = u * 6 + (row % 2) / 2;
+  const tone = 0.74 + 0.26 * hash(mod(Math.floor(x), 6), mod(row, 6), 9);
+  const gap = step(0, 0.03, Math.min(mod(x, 1), 1 - mod(x, 1)));
+  return tone * mix(0.55, 1, gap) * mix(0.5, 1, step(0, 0.09, mod(v * 6, 1)));
+};
+
+const seams: Pattern = (u) => {
+  const d = Math.abs(mod(u, 1) - 0.5);
+  return d < 0.03 ? 1 : 0.72 + 0.16 * step(0.03, 0.06, d);
+};
+
 /** Patterns by name, with the size in metres of the area one tile covers. */
 export const PATTERNS = {
   grain: { pattern: (u, v) => grain(u, v), size: [1.4, 0.7] },
@@ -207,6 +230,9 @@ export const PATTERNS = {
   brushed: { pattern: brushed, size: [0.5, 0.5] },
   plaster: { pattern: plaster, size: [1.2, 1.2] },
   stripes: { pattern: stripes, size: [0.3, 0.3] },
+  pantiles: { pattern: pantiles, size: [1.1, 1.4] },
+  shingles: { pattern: shingles, size: [1.2, 1.2] },
+  seams: { pattern: seams, size: [0.5, 0.5] },
   scallops: { pattern: scallops, size: [0.6, 0.6] },
 } satisfies Record<string, { pattern: Pattern; size: [number, number] }>;
 
