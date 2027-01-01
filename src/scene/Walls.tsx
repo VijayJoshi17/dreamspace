@@ -4,9 +4,13 @@ import type { Group } from 'three';
 import { dot, leftOf, sub } from '../model/geometry';
 import { topology, type WallOutline } from '../model/topology';
 import type { Design, Opening, Side, Wall } from '../model/types';
+import { openingAt, openingPreset } from '../catalog/openings';
+import { placeGhost } from '../store/actions';
+import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { FinishMaterial } from './FinishMaterial';
 import { useGeometry, WALL_LEFT, WALL_RIGHT, wallGeometry } from './geometry';
+import { OpeningMesh } from './OpeningMesh';
 import { Outline } from './Outline';
 
 const STUB_HEIGHT = 0.06;
@@ -67,8 +71,10 @@ function WallMesh({ design, wall, outline, openings, outside }: Props) {
   });
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 4 || useEditor.getState().tool.type !== 'select') return;
+    const tool = useEditor.getState().tool.type;
+    if (e.delta > 4 || (tool !== 'select' && tool !== 'opening')) return;
     e.stopPropagation();
+    if (tool === 'opening') return placeGhost();
     const material = e.face?.materialIndex;
     select({
       kind: 'wall',
@@ -77,16 +83,39 @@ function WallMesh({ design, wall, outline, openings, outside }: Props) {
     });
   };
 
+  const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
+    const { tool, setGhost } = useEditor.getState();
+    if (tool.type !== 'opening') return;
+    e.stopPropagation();
+    const p = { x: e.point.x, y: e.point.z };
+    setGhost(openingAt(useDesign.getState().design, openingPreset(tool.style), p, 0.2));
+  };
+  const onPointerOut = () => useEditor.getState().setGhost(null);
+  const ghost = useEditor((s) => (s.ghost?.wall === wall.id ? s.ghost : null));
+
   const selected = selection?.kind === 'wall' && selection.id === wall.id;
   const side = selected ? selection.side : undefined;
   return (
     <>
       <group ref={full}>
-        <mesh geometry={geometry} castShadow receiveShadow onClick={onClick}>
+        <mesh
+          geometry={geometry}
+          castShadow
+          receiveShadow
+          onClick={onClick}
+          onPointerMove={onPointerMove}
+          onPointerOut={onPointerOut}
+        >
           <FinishMaterial attach="material-0" finish={wall.left} />
           <FinishMaterial attach="material-1" finish={wall.right} />
           <FinishMaterial attach="material-2" finish={RIM} />
         </mesh>
+        {openings.map((o) => (
+          <OpeningMesh key={o.id} design={design} wall={wall} opening={o} />
+        ))}
+        {ghost && (
+          <OpeningMesh key="ghost" design={design} wall={wall} opening={ghost} ghost />
+        )}
       </group>
       <group ref={stub} visible={false}>
         <mesh geometry={stubGeometry} receiveShadow onClick={onClick}>

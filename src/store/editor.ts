@@ -1,12 +1,19 @@
 import { create } from 'zustand';
-import type { Point, Side } from '../model/types';
+import type { Opening, Point, Side } from '../model/types';
 import type { Units } from '../model/units';
 
 export type Selection =
   | { kind: 'wall'; id: string; side?: Side }
   | { kind: 'point' | 'room' | 'opening' | 'item'; id: string };
 
-export type Tool = { type: 'select' } | { type: 'wall' } | { type: 'room' };
+export type Tool =
+  | { type: 'select' }
+  | { type: 'wall' }
+  | { type: 'room' }
+  | { type: 'opening'; style: string };
+
+/** The catalogue shown beside the tools. */
+export type PanelName = 'doors' | 'windows';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -19,6 +26,9 @@ interface EditorStore {
   selection: Selection | null;
   /** First corner of the wall or room being drawn. */
   draft: Point | null;
+  panel: PanelName | null;
+  /** The door or window that a click would place, shown in both views. */
+  ghost: Opening | null;
 
   setView: (view: View) => void;
   setCutaway: (cutaway: boolean) => void;
@@ -26,6 +36,8 @@ interface EditorStore {
   setTool: (tool: Tool) => void;
   select: (selection: Selection | null) => void;
   setDraft: (draft: Point | null) => void;
+  setPanel: (panel: PanelName | null) => void;
+  setGhost: (ghost: Opening | null) => void;
 }
 
 export const useEditor = create<EditorStore>()((set) => ({
@@ -35,11 +47,15 @@ export const useEditor = create<EditorStore>()((set) => ({
   tool: { type: 'select' },
   selection: null,
   draft: null,
+  panel: null,
+  ghost: null,
 
   setView: (view) => set({ view }),
   setCutaway: (cutaway) => set({ cutaway }),
   setUnits: (units) => set({ units }),
-  setTool: (tool) => set({ tool, draft: null, selection: null }),
+  setTool: (tool) => set({ tool, draft: null, ghost: null, selection: null }),
   select: (selection) => set({ selection }),
   setDraft: (draft) => set({ draft }),
+  setPanel: (panel) => set({ panel, tool: { type: 'select' }, draft: null, ghost: null }),
+  setGhost: (ghost) => set({ ghost }),
 }));

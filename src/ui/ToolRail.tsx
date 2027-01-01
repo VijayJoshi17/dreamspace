@@ -1,4 +1,4 @@
-import { MousePointer2, PenLine, Square } from 'lucide-react';
+import { DoorOpen, Grid2x2, MousePointer2, PenLine, Square } from 'lucide-react';
 import { useEditor, type Tool } from '../store/editor';
 
 const TOOLS = [
@@ -7,9 +7,16 @@ const TOOLS = [
   { type: 'wall', label: 'Wall', key: 'W', icon: PenLine },
 ] as const;
 
+const PANELS = [
+  { name: 'doors', label: 'Doors', icon: DoorOpen },
+  { name: 'windows', label: 'Windows', icon: Grid2x2 },
+] as const;
+
 export function ToolRail() {
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
+  const panel = useEditor((s) => s.panel);
+  const setPanel = useEditor((s) => s.setPanel);
   return (
     <nav className="rail" aria-label="Tools">
       {TOOLS.map(({ type, label, key, icon: Icon }) => (
@@ -19,6 +26,18 @@ export function ToolRail() {
           aria-pressed={tool.type === type}
           title={`${label} (${key})`}
           onClick={() => setTool({ type } as Tool)}
+        >
+          <Icon size={20} />
+          {label}
+        </button>
+      ))}
+      <hr />
+      {PANELS.map(({ name, label, icon: Icon }) => (
+        <button
+          key={name}
+          type="button"
+          aria-expanded={panel === name}
+          onClick={() => setPanel(panel === name ? null : name)}
         >
           <Icon size={20} />
           {label}

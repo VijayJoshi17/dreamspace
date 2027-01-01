@@ -1,13 +1,23 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { openingAt, openingPreset, wallNear } from '../catalog/openings';
 import { add, distance, labelPoint, leftOf, lerp, scale, sub, unit } from '../model/geometry';
-import { addRectangle, addWalls, movePoints, moveWall, wallLength } from '../model/operations';
+import {
+  addRectangle,
+  addWalls,
+  movePoints,
+  moveWall,
+  updateOpening,
+  wallLength,
+} from '../model/operations';
 import { snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
+import { placeGhost } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor, type Selection } from '../store/editor';
+import { PlanOpening } from './PlanOpening';
 import { useViewport } from './useViewport';
 
 /** How near the pointer has to be to snap, in pixels. */
@@ -34,7 +44,7 @@ export function PlanView() {
   const svg = useRef<SVGSVGElement>(null);
   const { size, viewport, toPlan, toScreen, zoomAt, zoomBy, panBy, fit } = useViewport(svg);
   const design = useDesign((s) => s.design);
-  const { tool, selection, draft, units, select, setDraft } = useEditor();
+  const { tool, selection, draft, units, ghost, select, setDraft, setGhost } = useEditor();
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [typed, setTyped] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
@@ -55,6 +65,11 @@ export function PlanView() {
 
   const snapTo = (p: Point) =>
     snapPoint(design, p, { tolerance, from: tool.type === 'wall' ? draft : null });
+
+  const findGhost = (p: Point) => {
+    if (tool.type !== 'opening') return;
+    setGhost(openingAt(design, openingPreset(tool.style), p, 24 / viewport.scale));
+  };
 
   /** Adds a corner to what is being drawn. */
   const place = (snap: Snap) => {
@@ -119,6 +134,10 @@ export function PlanView() {
       const snap = snapTo(from);
       setCursor(snap);
       place(snap);
+    } else if (tool.type === 'opening') {
+      findGhost(from);
+      placeGhost();
+      return;
     } else {
       const hit = (e.target as Element).closest<SVGElement>('[data-kind]');
       const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Selection);
@@ -151,6 +170,7 @@ export function PlanView() {
 
     const p = toPlan(e.clientX, e.clientY);
     const a = active.current;
+    findGhost(p);
     if (drawing && a?.gesture.type !== 'pan') setCursor(snapTo(p));
     if (!a || a.pointer !== e.pointerId) return;
     if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < DRAG_PIXELS) return;
@@ -175,6 +195,11 @@ export function PlanView() {
       });
     } else if (target.kind === 'wall') {
       preview((d) => moveWall(d, id, snapWallShift(d, id, sub(p, from), tolerance)));
+    } else if (target.kind === 'opening') {
+      preview((d) => {
+        const near = wallNear(d, p, Infinity);
+        return near ? updateOpening(d, id, { wall: near.wall.id, at: near.at }) : d;
+      });
     }
   };
 
@@ -232,6 +257,7 @@ export function PlanView() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerOver={onPointerOver}
+        onPointerLeave={() => setGhost(null)}
         onDoubleClick={() => setDraft(null)}
       >
         <Grid size={size} viewport={viewport} />
@@ -255,6 +281,15 @@ export function PlanView() {
               d={path(wallPolygon(design, w))}
             />
           ))}
+          {Object.values(design.openings).map((o) => (
+            <PlanOpening
+              key={o.id}
+              design={design}
+              opening={o}
+              className={isSelected('opening', o.id) ? 'selected' : ''}
+            />
+          ))}
+          {ghost && <PlanOpening design={design} opening={ghost} className="ghost" />}
         </g>
 
         {rooms.map(({ room, face, outer, holes }) => {

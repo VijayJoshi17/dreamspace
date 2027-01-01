@@ -1,4 +1,4 @@
-import { remove, removePoint, removeWall } from '../model/operations';
+import { addOpening, remove, removePoint, removeWall } from '../model/operations';
 import type { Design } from '../model/types';
 import { useDesign } from './design';
 import { useEditor, type Selection } from './editor';
@@ -26,6 +26,15 @@ export function deleteSelection() {
   select(null);
 }
 
+/** Adds the door or window being previewed and selects it. */
+export function placeGhost() {
+  const { ghost, setTool, select } = useEditor.getState();
+  if (!ghost) return;
+  useDesign.getState().apply((d) => addOpening(d, ghost));
+  setTool({ type: 'select' });
+  select({ kind: 'opening', id: ghost.id });
+}
+
 /** Steps back one level: the drag, the line being drawn, the tool, the selection. */
 export function escape() {
   const design = useDesign.getState();
@@ -33,5 +42,6 @@ export function escape() {
   if (design.base) design.cancel();
   else if (editor.draft) editor.setDraft(null);
   else if (editor.tool.type !== 'select') editor.setTool({ type: 'select' });
-  else editor.select(null);
+  else if (editor.selection) editor.select(null);
+  else editor.setPanel(null);
 }
