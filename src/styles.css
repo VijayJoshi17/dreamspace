@@ -1,0 +1,11 @@
+:root {
+  --ink: #1b2a33;
+  --surface: #ffffff;
+  font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+body {
+  margin: 0;
+}
