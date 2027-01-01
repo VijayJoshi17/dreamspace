@@ -81,7 +81,7 @@ function Content() {
           <FileUp size={16} /> Open a file
         </button>
         <p className="hint">
-          Homes are kept in this browser. Save a file to back one up or move it.
+          Homes are kept in this browser. Export a design file to back one up or move it.
         </p>
         <input
           ref={file}

@@ -300,6 +300,17 @@ export const materialOf = (finish: Finish): Material => byId.get(finish.material
 
 export const finishColor = (finish: Finish) => finish.color ?? materialOf(finish).color;
 
+/** A colour mixed with white, keeping this much of it. */
+export function lighten(color: string, amount: number): string {
+  const channels = [1, 3, 5].map((i) => {
+    const value = parseInt(color.slice(i, i + 2), 16);
+    return Math.round(255 + (value - 255) * amount)
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
 export const patternSize = (name: PatternName): [number, number] => PATTERNS[name].size;
 
 /** Starting points for recolouring, chosen to sit well together. */

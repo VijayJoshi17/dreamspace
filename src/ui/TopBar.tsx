@@ -2,7 +2,6 @@ import { Download, FolderOpen, ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useDesign } from '../store/design';
 import { useEditor, type View } from '../store/editor';
 import { useProjects } from '../store/projects';
-import { download } from './download';
 
 const VIEWS: { view: View; label: string; key: string }[] = [
   { view: 'plan', label: 'Plan', key: '1' },
@@ -66,16 +65,8 @@ export function TopBar() {
       <button type="button" className="button" onClick={() => openDialog('list')}>
         <ListChecks size={16} /> List
       </button>
-      <button
-        type="button"
-        className="button"
-        title="Save a copy of this home as a file"
-        onClick={() => {
-          const { home } = useDesign.getState();
-          download(JSON.stringify(home), home.name, '.dreamspace.json');
-        }}
-      >
-        <Download size={16} /> Save file
+      <button type="button" className="button" onClick={() => openDialog('export')}>
+        <Download size={16} /> Export
       </button>
       <select
         aria-label="Units"
@@ -115,7 +106,7 @@ function HomeName() {
         role="status"
         title={
           status === 'failed'
-            ? 'This browser does not allow saving. Use “Save file” to keep your work.'
+            ? 'This browser does not allow saving. Export a design file to keep your work.'
             : undefined
         }
       >

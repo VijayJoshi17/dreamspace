@@ -18,6 +18,7 @@ import { Items, PlacementSurface } from './Items';
 import { Lamps, Lighting } from './Lighting';
 import { Roof } from './Roof';
 import { Rooms } from './Rooms';
+import { setStage } from './stage';
 import { WalkCamera } from './WalkCamera';
 import { SlabEdges, Walls } from './Walls';
 
@@ -92,7 +93,13 @@ export function SceneView() {
   const roofline = useDesign((s) => floorElevation(s.home, s.home.floors.length));
   const empty = Object.keys(design.walls).length === 0;
 
-  useEffect(() => leaveHome, []);
+  useEffect(
+    () => () => {
+      leaveHome();
+      setStage(null);
+    },
+    [],
+  );
 
   return (
     <div className="scene" role="region" aria-label="3D view">
@@ -111,6 +118,7 @@ export function SceneView() {
         })}
         onCreated={(state) => {
           invalidate.current = state.invalidate;
+          setStage(state);
         }}
         onPointerMissed={(e) => {
           if (useWalk.getState().walker) return;
@@ -124,7 +132,9 @@ export function SceneView() {
           <circleGeometry args={[extent.radius * 20, 48]} />
           <meshStandardMaterial color="#bcc5c4" roughness={1} envMapIntensity={0.5} />
         </mesh>
-        <Floors whole={walking || exterior} light={light} />
+        <group name="home">
+          <Floors whole={walking || exterior} light={light} />
+        </group>
         {walking ? (
           <WalkCamera />
         ) : (
