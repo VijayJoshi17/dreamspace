@@ -11,14 +11,16 @@ import {
   updateWall,
   wallLength,
 } from '../model/operations';
+import { DEFAULT_ROOF } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
-import type { Side } from '../model/types';
+import type { Roof, Side } from '../model/types';
 import { formatArea } from '../model/units';
 import { deleteSelection, duplicateSelection, isSelectable, turnItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
+import { useWalk } from '../store/walk';
 import { FinishPicker } from './FinishPicker';
-import { LengthField } from './NumberField';
+import { LengthField, NumberField } from './NumberField';
 
 const ROOM_NAMES = [
   'Living room',
@@ -36,7 +38,11 @@ const ROOM_NAMES = [
 export function Inspector() {
   const design = useDesign((s) => s.design);
   const selection = useEditor((s) => s.selection);
-  if (!selection || !isSelectable(design, selection)) return null;
+  const exterior = useEditor((s) => s.exterior && s.view !== 'plan');
+  const walking = useWalk((s) => s.walker !== null);
+  if (!selection || !isSelectable(design, selection)) {
+    return exterior && !walking ? <RoofInspector /> : null;
+  }
   switch (selection.kind) {
     case 'wall':
       return <WallInspector id={selection.id} />;
@@ -58,9 +64,11 @@ export function Inspector() {
 function Panel({
   title,
   removable,
+  onClose,
   children,
 }: {
   title: string;
+  onClose?: () => void;
   removable?: boolean;
   children: ReactNode;
 }) {
@@ -85,13 +93,68 @@ function Panel({
           className="icon-button"
           aria-label="Close properties"
           title="Close"
-          onClick={() => select(null)}
+          onClick={onClose ?? (() => select(null))}
         >
           <X size={16} />
         </button>
       </header>
       {children}
     </section>
+  );
+}
+
+const ROOFS = { none: 'None', flat: 'Flat', gable: 'Gable', hip: 'Hip' } as const;
+
+function RoofInspector() {
+  const roof = useDesign((s) => s.home.roof ?? DEFAULT_ROOF);
+  const applyHome = useDesign((s) => s.applyHome);
+  const setExterior = useEditor((s) => s.setExterior);
+  const change = (values: Partial<Roof>) =>
+    applyHome((home) => ({ ...home, roof: { ...DEFAULT_ROOF, ...home.roof, ...values } }));
+  return (
+    <Panel title="Roof" onClose={() => setExterior(false)}>
+      <div className="segmented" role="group" aria-label="Roof shape">
+        {(Object.keys(ROOFS) as Roof['type'][]).map((type) => (
+          <button
+            key={type}
+            type="button"
+            aria-pressed={roof.type === type}
+            onClick={() => change({ type })}
+          >
+            {ROOFS[type]}
+          </button>
+        ))}
+      </div>
+      {roof.type !== 'none' && (
+        <>
+          {roof.type !== 'flat' && (
+            <NumberField
+              label="Pitch"
+              unit="°"
+              value={roof.pitch}
+              min={5}
+              max={70}
+              onChange={(pitch) => change({ pitch })}
+            />
+          )}
+          <LengthField
+            label="Overhang"
+            value={roof.overhang}
+            max={2}
+            onChange={(overhang) => change({ overhang })}
+          />
+          <FinishPicker
+            label="Covering"
+            use="roof"
+            value={roof.finish}
+            setHome={(home, finish) => ({
+              ...home,
+              roof: { ...DEFAULT_ROOF, ...home.roof, finish },
+            })}
+          />
+        </>
+      )}
+    </Panel>
   );
 }
 

@@ -76,12 +76,22 @@ export const designSchema = z.object({
   items: z.record(id, itemSchema),
 });
 
+export const roofSchema = z.object({
+  type: z.enum(['none', 'flat', 'gable', 'hip']),
+  /** Steepness in degrees. */
+  pitch: z.number().min(5).max(70),
+  /** How far it reaches past the walls. */
+  overhang: z.number().min(0).max(2),
+  finish: finishSchema,
+});
+
 export const homeSchema = z.object({
   version: z.literal(1),
   id,
   name: z.string().max(120),
   /** From the bottom up. */
   floors: z.array(designSchema).min(1).max(20),
+  roof: roofSchema.optional(),
 });
 
 export type Finish = z.infer<typeof finishSchema>;
@@ -92,5 +102,6 @@ export type Room = z.infer<typeof roomSchema>;
 export type Item = z.infer<typeof itemSchema>;
 /** One floor of a home: what the editor works on at a time. */
 export type Design = z.infer<typeof designSchema>;
+export type Roof = z.infer<typeof roofSchema>;
 export type Home = z.infer<typeof homeSchema>;
 export type Side = 'left' | 'right';

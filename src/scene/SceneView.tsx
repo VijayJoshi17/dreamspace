@@ -1,12 +1,13 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, events, useThree } from '@react-three/fiber';
-import { Box, Footprints, Scan, Sun } from 'lucide-react';
+import { Box, Footprints, House, Scan, Sun } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NeutralToneMapping, type Object3D, type PerspectiveCamera } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { footprint } from '../catalog/placing';
 import { bounds } from '../model/geometry';
 import { floorElevation, stairwells } from '../model/home';
+import { DEFAULT_ROOF } from '../model/roof';
 import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
@@ -15,6 +16,7 @@ import { WalkPad } from '../ui/WalkPad';
 import { daylight, formatHour, type Daylight } from './daylight';
 import { Items, PlacementSurface } from './Items';
 import { Lamps, Lighting } from './Lighting';
+import { Roof } from './Roof';
 import { Rooms } from './Rooms';
 import { WalkCamera } from './WalkCamera';
 import { SlabEdges, Walls } from './Walls';
@@ -24,16 +26,18 @@ function isShown(object: Object3D | null): boolean {
 }
 
 /**
- * Everything up to the current floor; only that one reacts to the pointer. A
- * walk shows the whole home, closed.
+ * Everything up to the current floor; only that one reacts to the pointer.
+ * The whole home is shown closed, with its roof.
  */
-function Floors({ walking, light }: { walking: boolean; light: Daylight }) {
+function Floors({ whole, light }: { whole: boolean; light: Daylight }) {
   const home = useDesign((s) => s.home);
   const design = useDesign((s) => s.design);
   const cutaway = useEditor((s) => s.cutaway);
   const current = home.floors.indexOf(design);
-  return (walking ? home.floors : home.floors.slice(0, current + 1)).map((floor, i) => {
-    const above = i < current || walking ? home.floors[i + 1] : undefined;
+  const roof = home.roof ?? DEFAULT_ROOF;
+  const top = home.floors.length - 1;
+  return (whole ? home.floors : home.floors.slice(0, current + 1)).map((floor, i) => {
+    const above = i < current || whole ? home.floors[i + 1] : undefined;
     return (
       <group
         key={floor.id}
@@ -44,11 +48,12 @@ function Floors({ walking, light }: { walking: boolean; light: Daylight }) {
         <Rooms
           design={floor}
           floorHoles={stairwells(home.floors[i - 1], floor, footprint)}
-          closed={walking}
+          closed={whole}
           ceilingHoles={above ? stairwells(floor, above, footprint) : []}
         />
-        <Walls design={floor} cutaway={cutaway && i === current && !walking} />
+        <Walls design={floor} cutaway={cutaway && i === current && !whole} />
         <Items design={floor} current={i === current} />
+        {whole && i === top && roof.type !== 'none' && <Roof design={floor} roof={roof} />}
         {i === current && <PlacementSurface />}
         {i === current && <Lamps design={floor} light={light} />}
       </group>
@@ -75,6 +80,8 @@ export function SceneView() {
   const setCutaway = useEditor((s) => s.setCutaway);
   const hour = useEditor((s) => s.hour);
   const setHour = useEditor((s) => s.setHour);
+  const exterior = useEditor((s) => s.exterior);
+  const setExterior = useEditor((s) => s.setExterior);
   const walking = useWalk((s) => s.walker !== null);
   const invalidate = useRef<(() => void) | null>(null);
   const light = useMemo(() => daylight(hour), [hour]);
@@ -82,6 +89,7 @@ export function SceneView() {
   const extent = useExtent(design);
   const homeId = useDesign((s) => s.home.id);
   const elevation = useDesign((s) => floorElevation(s.home, s.home.floors.indexOf(s.design)));
+  const roofline = useDesign((s) => floorElevation(s.home, s.home.floors.length));
   const empty = Object.keys(design.walls).length === 0;
 
   useEffect(() => leaveHome, []);
@@ -116,14 +124,14 @@ export function SceneView() {
           <circleGeometry args={[extent.radius * 20, 48]} />
           <meshStandardMaterial color="#bcc5c4" roughness={1} envMapIntensity={0.5} />
         </mesh>
-        <Floors walking={walking} light={light} />
+        <Floors whole={walking || exterior} light={light} />
         {walking ? (
           <WalkCamera />
         ) : (
           <Framing
-            extent={extent}
-            elevation={elevation}
-            request={`${homeId} ${empty && elevation === 0} ${frame}`}
+            extent={exterior ? { ...extent, radius: extent.radius + roofline / 3 } : extent}
+            elevation={exterior ? roofline / 3 : elevation}
+            request={`${homeId} ${empty && elevation === 0} ${exterior} ${frame}`}
           />
         )}
       </Canvas>
@@ -157,7 +165,18 @@ export function SceneView() {
           <>
             <button
               type="button"
-              aria-pressed={cutaway}
+              aria-pressed={exterior}
+              disabled={empty}
+              title="Show the whole home with its roof"
+              onClick={() => setExterior(!exterior)}
+            >
+              <House size={16} />
+              Roof
+            </button>
+            <button
+              type="button"
+              aria-pressed={cutaway && !exterior}
+              disabled={exterior}
               title="Hide outside walls that block the view"
               onClick={() => setCutaway(!cutaway)}
             >

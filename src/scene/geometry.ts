@@ -10,7 +10,7 @@ export const WALL_RIGHT = 1;
 export const WALL_RIM = 2;
 
 /** Collects flat faces into a geometry with one group per material. */
-class Builder {
+export class Builder {
   private groups: { positions: number[]; normals: number[]; uvs: number[] }[] = [];
 
   triangle(material: number, corners: Vector3[], uvs: [number, number][], normal: Vector3) {
@@ -86,6 +86,8 @@ export function wallGeometry(
   outline: WallOutline,
   height: number,
   openings: Hole[] = [],
+  /** Whether the ends at `a` and `b` can be seen past the walls they meet. */
+  ends: [boolean, boolean] = [true, true],
 ): BufferGeometry {
   const builder = new Builder();
   const d = unit(sub(b, a));
@@ -192,13 +194,13 @@ export function wallGeometry(
 
   const { aLeft, aRight, bLeft, bRight } = outline;
   builder.polygon(WALL_RIM, [[a, aLeft, bLeft, b, bRight, aRight]], height, true);
-  // Ends are usually buried in a corner, but show when the other wall is lower.
   for (const [p, q, towards] of [
     [aLeft, a, backward],
     [a, aRight, backward],
     [bLeft, b, forward],
     [b, bRight, forward],
   ] as const) {
+    if (!ends[towards === backward ? 0 : 1]) continue;
     const edge = unit(sub(q, p));
     const normal = new Vector3(-edge.y, 0, edge.x);
     if (normal.dot(towards) < 0) normal.negate();

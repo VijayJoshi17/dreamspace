@@ -10,8 +10,9 @@ import { topology } from '../model/topology';
 import { finishColor, materialOf, MATERIALS } from './materials';
 import { PATTERNS, type Pattern } from './textures';
 
+const TILED = ['pantiles', 'shingles'];
 /** These change colour from one cell to the next, including at the seam. */
-const CELLS = ['planks', 'checked', 'weave'];
+const CELLS = [...TILED, 'planks', 'checked', 'weave'];
 
 describe.each(Object.entries(PATTERNS) as [string, { pattern: Pattern }][])(
   '%s',
@@ -25,6 +26,14 @@ describe.each(Object.entries(PATTERNS) as [string, { pattern: Pattern }][])(
       expect(Math.max(...values)).toBeLessThanOrEqual(1.0001);
       expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.02);
       expect(values.reduce((a, b) => a + b) / values.length).toBeGreaterThan(0.55);
+    });
+
+    test.runIf(TILED.includes(name))('repeats exactly', () => {
+      for (let i = 0; i < 200; i++) {
+        const [u, v] = [(i * 0.618 + 0.013) % 1, (i * 0.414 + 0.027) % 1];
+        expect(pattern(u + 1, v)).toBeCloseTo(pattern(u, v), 6);
+        expect(pattern(u, v + 1)).toBeCloseTo(pattern(u, v), 6);
+      }
     });
 
     test.skipIf(CELLS.includes(name))('repeats without a seam', () => {

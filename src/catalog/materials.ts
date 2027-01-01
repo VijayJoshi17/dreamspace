@@ -2,7 +2,7 @@ import type { Finish } from '../model/types';
 import { PATTERNS, type PatternName } from './textures';
 
 /** Where a material is offered. Any of them works anywhere. */
-export type Use = 'wall' | 'floor' | 'object';
+export type Use = 'wall' | 'floor' | 'object' | 'roof';
 
 export interface Material {
   id: string;
@@ -178,6 +178,53 @@ export const MATERIALS: Material[] = [
     roughness: 0.95,
     pattern: 'bricks',
     relief: -2,
+  },
+
+  {
+    id: 'roof-tiles',
+    name: 'Clay tiles',
+    uses: ['roof'],
+    color: '#b5664a',
+    roughness: 0.85,
+    pattern: 'pantiles',
+    relief: 6,
+  },
+  {
+    id: 'roof-slates',
+    name: 'Roof slates',
+    uses: ['roof'],
+    color: '#6d7679',
+    roughness: 0.75,
+    pattern: 'shingles',
+    relief: 3,
+  },
+  {
+    id: 'shingles',
+    name: 'Cedar shingles',
+    uses: ['roof', 'wall'],
+    color: '#a98a68',
+    roughness: 0.9,
+    pattern: 'shingles',
+    relief: 4,
+  },
+  {
+    id: 'standing-seam',
+    name: 'Metal sheets',
+    uses: ['roof'],
+    color: '#59646a',
+    roughness: 0.45,
+    metalness: 0.5,
+    pattern: 'seams',
+    relief: 5,
+  },
+  {
+    id: 'sedum',
+    name: 'Green roof',
+    uses: ['roof'],
+    color: '#8a9a62',
+    roughness: 1,
+    pattern: 'pile',
+    relief: 6,
   },
 
   {
