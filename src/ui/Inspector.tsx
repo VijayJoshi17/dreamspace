@@ -1,6 +1,7 @@
-import { Trash2, X } from 'lucide-react';
+import { FlipHorizontal2, FlipVertical2, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { patch, setWallLength, updateWall, wallLength } from '../model/operations';
+import { OPENINGS, openingPreset } from '../catalog/openings';
+import { patch, setWallLength, updateOpening, updateWall, wallLength } from '../model/operations';
 import { floorArea, roomShapes } from '../model/topology';
 import { formatArea } from '../model/units';
 import { deleteSelection, isSelectable } from '../store/actions';
@@ -30,6 +31,8 @@ export function Inspector() {
       return <WallInspector id={selection.id} />;
     case 'room':
       return <RoomInspector id={selection.id} />;
+    case 'opening':
+      return <OpeningInspector id={selection.id} />;
     case 'point':
       return (
         <Panel title="Corner" removable>
@@ -144,6 +147,72 @@ function RoomInspector({ id }: { id: string }) {
         <dt>Floor area</dt>
         <dd>{face && formatArea(floorArea(design, face), units)}</dd>
       </dl>
+    </Panel>
+  );
+}
+
+function OpeningInspector({ id }: { id: string }) {
+  const design = useDesign((s) => s.design);
+  const apply = useDesign((s) => s.apply);
+  const o = design.openings[id]!;
+  const change = (values: Partial<typeof o>) => apply((d) => updateOpening(d, id, values));
+  const wallHeight = design.walls[o.wall]!.height;
+  const preset = openingPreset(o.style);
+  return (
+    <Panel title={o.kind === 'window' ? 'Window' : 'Door'} removable>
+      <div className="field">
+        <label htmlFor="opening-style">Style</label>
+        <select
+          id="opening-style"
+          value={o.style}
+          onChange={(e) => {
+            const { kind, style } = openingPreset(e.target.value);
+            change({ kind, style });
+          }}
+        >
+          {OPENINGS.filter((p) => (p.kind === 'window') === (o.kind === 'window')).map((p) => (
+            <option key={p.style} value={p.style}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <LengthField label="Width" value={o.width} min={0.3} max={20} onChange={(width) => change({ width })} />
+      <LengthField
+        label="Height"
+        value={o.height}
+        min={0.3}
+        max={wallHeight - o.sill}
+        onChange={(height) => change({ height })}
+      />
+      {o.kind === 'window' && (
+        <LengthField
+          label="Above floor"
+          value={o.sill}
+          max={wallHeight - o.height}
+          onChange={(sill) => change({ sill })}
+        />
+      )}
+      {preset.hinged && (
+        <div className="button-row">
+          {preset.style !== 'double' && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => change({ hinge: o.hinge === 'start' ? 'end' : 'start' })}
+            >
+              <FlipHorizontal2 size={16} /> Hinge side
+            </button>
+          )}
+          <button
+            type="button"
+            className="button"
+            onClick={() => change({ swing: o.swing === 'left' ? 'right' : 'left' })}
+          >
+            <FlipVertical2 size={16} /> Swing side
+          </button>
+        </div>
+      )}
     </Panel>
   );
 }

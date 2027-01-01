@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { PlanView } from './plan/PlanView';
 import { useEditor } from './store/editor';
+import { Catalogue } from './ui/Catalogue';
 import { Hint } from './ui/Hint';
 import { Inspector } from './ui/Inspector';
 import { ToolRail } from './ui/ToolRail';
@@ -17,6 +18,7 @@ export function App() {
     <div className="app">
       <TopBar />
       <ToolRail />
+      <Catalogue />
       <main>
         {view !== '3d' && <PlanView />}
         {view !== 'plan' && (
