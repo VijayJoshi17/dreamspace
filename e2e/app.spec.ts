@@ -109,6 +109,38 @@ test('see the home in 3D and walk through it', async ({ page }) => {
   await expect(page.locator('.walk-pad')).toHaveCount(0);
 });
 
+test('the layout check finds a blocked door and solves it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Empty plan/ }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const plan = page.locator('.plan-canvas');
+  const box = (await plan.boundingBox())!;
+  const at = (x: number, y: number) =>
+    [box.x + box.width / 2 + x, box.y + box.height / 2 + y] as const;
+  await page.keyboard.press('r');
+  await page.mouse.click(...at(-150, -120));
+  await page.mouse.click(...at(150, 120));
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByText(/^No way into/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Doors', exact: true }).click();
+  await page.getByRole('button', { name: /Panel door/ }).click();
+  await page.mouse.click(...at(0, 112));
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByText('No problems found')).toBeVisible();
+
+  // A chest where the door swings.
+  await page.getByRole('button', { name: 'Furnish', exact: true }).click();
+  await page.getByPlaceholder(/search/i).fill('chest of drawers');
+  await page.getByRole('button', { name: /^Chest of drawers/ }).click();
+  await page.mouse.click(...at(0, 70));
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await page.getByText('A door hits the chest of drawers').click();
+  await expect(page.locator('.plan-issues .chosen')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Open it the other way' }).click();
+  await expect(page.getByText('A door hits the chest of drawers')).toBeHidden();
+});
+
 test('export a design, open it again and share it', async ({ page, browser }) => {
   await start(page, /Studio/);
   const count = await items(page).count();

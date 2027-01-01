@@ -7,6 +7,7 @@
   --hover: #edf1f2;
   --accent: #c8410b;
   --accent-soft: #fbe4d9;
+  --warning: #a16207;
   /* Controls, then cards, then panels that float. */
   --radius: 8px;
   --radius-card: 12px;
@@ -1204,6 +1205,111 @@ dialog h3 {
 
 .slider input {
   accent-color: var(--ink);
+}
+
+/* Layout check ------------------------------------------------------------- */
+
+.checked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.checks {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.small {
+  padding-bottom: 12px;
+  font-size: 12px;
+}
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 -2px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.issues ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.issues h3 {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.issue > button:first-child {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--ground);
+  text-align: left;
+}
+
+.issue > button:first-child:hover {
+  border-color: #a9b6bb;
+}
+
+.issue > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.issue strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.issue small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.issue.problem .lucide-triangle-alert {
+  color: var(--warning);
+}
+
+.plan-issues {
+  pointer-events: none;
+}
+
+.plan-issues path {
+  fill: var(--warning);
+  fill-opacity: 0.16;
+  stroke: var(--warning);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-issues path.advice {
+  fill-opacity: 0.07;
+  stroke-dasharray: 4 3;
+}
+
+.plan-issues path.chosen {
+  fill-opacity: 0.34;
 }
 
 /* Notes ------------------------------------------------------------------- */

@@ -3,6 +3,7 @@ import { contains } from '../model/geometry';
 import { addOpening, addRectangle, edit, emptyDesign } from '../model/operations';
 import { roomShapes } from '../model/topology';
 import type { Design } from '../model/types';
+import { checkFloor } from './check';
 import { furnishRoom, roomKind, type RoomKind } from './furnish';
 import { itemType } from './furniture';
 import { openingAt, openingPreset } from './openings';
@@ -68,6 +69,13 @@ describe.each(CASES)('furnishing a %s of %s × %s m', (kind, width, depth, wante
         expect(gap, `${solid[i]!.type} ${solid[i + 1 + j]!.type}`).toBeGreaterThan(-tucked);
       }),
     );
+  });
+
+  test('passes its own check', () => {
+    const problems = checkFloor({ ...emptyHome(), floors: [after] }, after).filter(
+      (i) => i.level === 'problem',
+    );
+    expect(problems.map((i) => i.title)).toEqual([]);
   });
 
   test('windows are dressed', () => {

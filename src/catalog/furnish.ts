@@ -6,6 +6,7 @@ import {
   dot,
   labelPoint,
   leftOf,
+  overlap,
   rotate,
   scale,
   sub,
@@ -63,6 +64,10 @@ interface Side {
 interface WallOptions {
   /** Free space needed in front. */
   clear?: number;
+  /** How much of that later things have to leave free. */
+  keep?: number;
+  /** Takes a tight fit over none at all. */
+  needed?: boolean;
   /** Higher is better. */
   score?: (place: Place, side: Side, at: number) => number;
 }
@@ -75,22 +80,6 @@ const box = (at: Place, width: number, depth: number): Point[] =>
     { x: -width / 2, y: depth / 2 },
   ].map((p) => add(at, rotate(p, at.rotation)));
 
-/** Whether two convex shapes overlap by more than a centimetre. */
-function overlap(a: Point[], b: Point[]): boolean {
-  for (const shape of [a, b]) {
-    for (let i = 0; i < shape.length; i++) {
-      const edge = sub(shape[(i + 1) % shape.length]!, shape[i]!);
-      const axis = unit(leftOf(edge));
-      if (axis.x === 0 && axis.y === 0) continue;
-      const [p, q] = [a.map((c) => dot(c, axis)), b.map((c) => dot(c, axis))];
-      if (Math.max(...p) < Math.min(...q) + 0.01 || Math.max(...q) < Math.min(...p) + 0.01) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 /** Finds room for furniture, one piece after the other. */
 class Planner {
   readonly items: Item[] = [];
@@ -101,6 +90,8 @@ class Planner {
   private shapes = new Map<Item, Point[]>();
   /** Kept free so that doors open and people get through. */
   private passages: Point[][] = [];
+  /** Where people stand to use things. */
+  private reserved: Point[][] = [];
   private outer: Point[];
 
   constructor(
@@ -166,6 +157,7 @@ class Planner {
   private findWall(
     [width, depth, height]: readonly [number, number, number],
     { clear = 0.5, score = () => 0 }: WallOptions,
+    considerate = true,
   ): Place | null {
     let best: { place: Place; value: number } | null = null;
     for (const side of this.sides) {
@@ -186,7 +178,9 @@ class Planner {
         };
         const front = add(surface, scale(side.normal, depth + clear / 2));
         const space = box({ ...front, rotation: place.rotation }, width, clear);
-        if (!this.fits(box(place, width, depth), space)) continue;
+        const shape = box(place, width, depth);
+        if (!this.fits(shape, space)) continue;
+        if (considerate && this.reserved.some((r) => overlap(shape, r))) continue;
         const value = score(place, side, at) - (blocked ? 1.5 : 0);
         if (!best || value > best.value + 1e-6) best = { place, value };
       }
@@ -196,11 +190,27 @@ class Planner {
 
   /** Puts the first of these that fits against a wall. */
   wall(ids: string | string[], options: WallOptions = {}): Item | null {
-    for (const id of [ids].flat()) {
-      const place = this.findWall(itemType(id)!.size, options);
-      if (place) return this.add(id, place);
+    for (const considerate of options.needed ? [true, false] : [true]) {
+      for (const id of [ids].flat()) {
+        const place = this.findWall(itemType(id)!.size, options, considerate);
+        if (!place) continue;
+        const item = this.add(id, place);
+        if (options.keep) this.reserve(item, 0, (item.depth + options.keep) / 2, options.keep);
+        return item;
+      }
     }
     return null;
+  }
+
+  /** Keeps a stretch of floor beside a thing free of furniture that comes later. */
+  private reserve(anchor: Item, x: number, y: number, depth: number, width = anchor.width) {
+    const at = { ...add(anchor, rotate({ x, y }, anchor.rotation)), rotation: anchor.rotation };
+    this.reserved.push(box(at, width, depth));
+  }
+
+  /** Keeps both sides of a bed free, below the nightstands. */
+  reserveSides(bed: Item): void {
+    for (const k of [-1, 1]) this.reserve(bed, k * (bed.width / 2 + 0.31), 0, 0.9, 0.62);
   }
 
   /** Puts several things side by side against a wall, choosing the first list that fits. */
@@ -212,6 +222,11 @@ class Planner {
       // The tall ones decide whether it can stand in front of a window.
       const place = this.findWall([width, depth, Math.max(...sizes.map((s) => s[2]))], options);
       if (!place) continue;
+      if (options.keep) {
+        const front = rotate({ x: 0, y: (depth + options.keep) / 2 }, place.rotation);
+        const at = { ...add(place, front), rotation: place.rotation };
+        this.reserved.push(box(at, width, options.keep));
+      }
       let x = -width / 2;
       return ids.map((id, i) => {
         const [w, d] = sizes[i]!;
@@ -236,7 +251,8 @@ class Planner {
     const shape = box(at, width, depth);
     const free = itemType(id)!.passable
       ? shape.every((p) => contains(this.outer, p))
-      : this.fits(shape, null, this.shapes.get(anchor));
+      : this.fits(shape, null, this.shapes.get(anchor)) &&
+        (id.includes('chair') || !this.reserved.some((r) => overlap(shape, r)));
     return free ? this.add(id, at) : null;
   }
 
@@ -289,7 +305,15 @@ class Planner {
   above(anchor: Item | null | undefined, id: string, elevation: number): void {
     if (!anchor) return;
     const [width, depth, height] = itemType(id)!.size;
-    const at = add(anchor, rotate({ x: 0, y: (depth - anchor.depth) / 2 }, anchor.rotation));
+    let at = add(anchor, rotate({ x: 0, y: (depth - anchor.depth) / 2 }, anchor.rotation));
+    // Something wider than what is below it must not reach into the next wall.
+    for (const side of this.sides) {
+      const s = dot(sub(at, side.from), side.along);
+      if (Math.abs(dot(sub(at, side.from), side.normal)) > 0.3 || s < 0 || s > side.length)
+        continue;
+      const inside = Math.max(width / 2, Math.min(side.length - width / 2, s));
+      at = add(at, scale(side.along, inside - s));
+    }
     const blocked = this.sides.some((side) => {
       const s = dot(sub(at, side.from), side.along);
       const away = dot(sub(at, side.from), side.normal);
@@ -320,8 +344,10 @@ class Planner {
             const place = { x, y, rotation: Math.atan2(along.y, along.x) };
             const value = -distance(place, this.middle);
             if (best && value <= best.value) continue;
-            if (this.fits(box(place, width + space * 2, depth + space * 2)))
+            const shape = box(place, width + space * 2, depth + space * 2);
+            if (this.fits(shape) && !this.reserved.some((r) => overlap(shape, r))) {
               best = { place, value };
+            }
           }
         }
       }
@@ -374,7 +400,7 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
       clear: 0.6,
       score: cornered,
     });
-    p.wall(['wardrobe', 'chest'], { clear: 0.6, score: farFrom(bed) });
+    p.wall(['wardrobe', 'chest'], { needed: true, clear: 0.62, keep: 0.62, score: farFrom(bed) });
     const shelf = p.wall('cube-shelf', { clear: 0.6, score: centred });
     p.on(shelf, 'teddy', -0.45);
     p.on(shelf, 'globe', 0.4);
@@ -393,7 +419,7 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
         ['washer', 'utility-sink'],
         ['laundry-tower'],
       ],
-      { clear: 0.7, score: cornered },
+      { clear: 0.82, keep: 0.82, score: cornered },
     );
     if (row.length > 1) p.above(row[0], 'wall-cabinet', 1.5);
     p.wall('ironing-board', { clear: 0.5, score: centred });
@@ -442,8 +468,9 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
       clear: 0.6,
       score: p.area > 9 ? centred : cornered,
     });
+    if (bed && bed.width > 1.3) p.reserveSides(bed);
     // Nothing else is as hard to find room for.
-    p.wall(['wardrobe', 'chest'], { clear: 0.6, score: farFrom(bed) });
+    p.wall(['wardrobe', 'chest'], { needed: true, clear: 0.62, keep: 0.62, score: farFrom(bed) });
     if (bed) {
       for (const k of [-1, 1]) {
         const stand = p.near(bed, 'nightstand', k * (bed.width / 2 + 0.28), 0.2 - bed.depth / 2);
@@ -454,7 +481,7 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
       p.on(bed, 'bed-throw', 0, bed.depth * 0.26, { width: bed.width + 0.03 });
       if (p.area > 14) p.near(bed, 'bed-bench', 0, bed.depth / 2 + 0.25);
     }
-    const chest = p.wall('chest', { clear: 0.7, score: farFrom(bed) });
+    const chest = p.wall('chest', { clear: 0.7, keep: 0.62, score: farFrom(bed) });
     p.above(chest, 'mirror', 1.2);
     p.on(chest, 'flowers', 0.25);
     p.dressWindows();
@@ -470,7 +497,8 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
         ['sink-unit', 'drawer-cabinet', 'cooker'],
         ['sink-unit', 'cooker'],
       ],
-      { clear: 0.9, score: cornered },
+      // Tables leave room for chairs around them as well.
+      { clear: 0.92, keep: 0.38, score: cornered },
     );
     if (!row.some((i) => i.type === 'fridge')) p.wall('fridge', { clear: 0.8, score: cornered });
     p.above(
@@ -506,12 +534,13 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
   },
   bathroom(p) {
     const tub = p.wall(p.area > 4.5 ? ['bathtub', 'shower'] : ['shower'], {
-      clear: 0.5,
+      clear: 0.57,
+      keep: 0.57,
       score: cornered,
     });
-    const basin = p.wall('vanity', { clear: 0.6, score: centred });
+    const basin = p.wall('vanity', { needed: true, clear: 0.6, keep: 0.57, score: centred });
     p.above(basin, 'mirror', 1.25);
-    p.wall('toilet', { clear: 0.5, score: farFrom(tub) });
+    p.wall('toilet', { needed: true, clear: 0.57, keep: 0.57, score: farFrom(tub) });
     if (tub) p.near(tub, 'bath-mat', 0, tub.depth / 2 + 0.3);
     p.mount('towel-radiator', { clear: 0.4, score: cornered });
     if (p.area > 5) p.wall('bathroom-shelf', { clear: 0.5, score: cornered });
@@ -519,11 +548,11 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
     p.hang('ceiling-light', p.middle);
   },
   study(p) {
-    const desk = p.wall('desk', { clear: 1, score: centred });
+    const desk = p.wall('desk', { clear: 1, keep: 0.8, score: centred });
     if (desk) {
-      p.on(desk, 'monitor', 0, -0.15);
-      p.on(desk, 'keyboard', 0, 0.16);
-      p.on(desk, 'desk-lamp', -0.48, -0.15);
+      p.on(desk, 'monitor', 0.07, -0.15);
+      p.on(desk, 'keyboard', 0.07, 0.16);
+      p.on(desk, 'desk-lamp', -0.49, -0.15);
       p.on(desk, 'desk-organiser', 0.5, -0.18);
       p.above(desk, 'pinboard', 1.4);
       p.near(desk, 'office-chair', 0, 0.62, Math.PI);
