@@ -34,6 +34,10 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 - Find doors that hit furniture, rooms that are cut off, and beds, kitchens and bathrooms without enough room around them
 - See every finding on the plan, updated while you move things
 
+**Try versions**
+
+- Change things in a copy of your home, then see both side by side with their costs, open floor and layout problems
+
 **Look around**
 
 - Edit in the plan and in 3D at the same time

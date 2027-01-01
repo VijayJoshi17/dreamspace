@@ -144,6 +144,8 @@ export const homeSchema = z.object({
   floors: z.array(designSchema).min(1).max(20),
   roof: roofSchema.optional(),
   costs: costsSchema.optional(),
+  /** Shared by homes that are versions of each other: the id of the first one. */
+  family: id.optional(),
 });
 
 export type Finish = z.infer<typeof finishSchema>;

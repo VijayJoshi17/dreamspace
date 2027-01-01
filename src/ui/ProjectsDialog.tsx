@@ -1,9 +1,10 @@
-import { FileUp, Plus, Trash2, UserRound } from 'lucide-react';
+import { Columns2, Copy, FileUp, Plus, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TEMPLATES } from '../catalog/templates';
 import { emptyHome } from '../model/home';
 import { useAccount } from '../store/account';
 import { useDesign } from '../store/design';
+import { useEditor } from '../store/editor';
 import { ONLINE } from '../store/online';
 import {
   importFile,
@@ -11,6 +12,7 @@ import {
   openSaved,
   refreshHomes,
   removeHome,
+  tryVersion,
   useProjects,
 } from '../store/projects';
 import type { SavedHome } from '../store/storage';
@@ -48,6 +50,24 @@ function Content() {
 
   return (
     <>
+      {homes.length > 0 && (
+        <div className="versions">
+          <button type="button" className="button" onClick={() => void tryVersion()}>
+            <Copy size={16} /> Try another version
+          </button>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              useProjects.getState().setDialog(false);
+              useEditor.getState().setDialog('compare');
+            }}
+          >
+            <Columns2 size={16} /> Compare
+          </button>
+          <p className="hint">Change things in a copy, and keep the one you like best</p>
+        </div>
+      )}
       {homes.length > 0 && (
         <ul className="homes">
           {homes.map((saved) => (

@@ -3,6 +3,7 @@ import { newId } from '../model/operations';
 import { parseHome } from '../model/parse';
 import { fromShareHash, isShareHash } from '../model/share';
 import type { Home } from '../model/types';
+import { newVersion } from '../model/versions';
 import { useDesign } from './design';
 import { useEditor } from './editor';
 import {
@@ -126,6 +127,21 @@ export async function openSaved({ id }: SavedHome) {
 
 export async function openNew(home: Home) {
   if (await leave()) open(home, null);
+}
+
+/** Carries on in a copy of the open home, leaving the original as it is. */
+export async function tryVersion() {
+  await refreshHomes();
+  const { home } = useDesign.getState();
+  const version = newVersion(
+    home,
+    useProjects.getState().homes.map((h) => h.home),
+  );
+  await openNew(version);
+  if (!isOpen(version.id)) return;
+  useProjects.setState({
+    notice: `You are now in “${version.name}”. “${home.name}” stays as it was.`,
+  });
 }
 
 export async function importFile(file: File) {

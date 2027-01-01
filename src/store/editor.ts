@@ -62,7 +62,7 @@ interface EditorStore {
   /** The part of the catalogue that is open, or null for the overview. */
   category: Category | null;
   /** A window that is open over the app. */
-  dialog: 'list' | 'export' | 'keys' | null;
+  dialog: 'list' | 'export' | 'keys' | 'compare' | null;
   /** The door or window that a click would place, shown in both views. */
   ghost: Opening | null;
   /** The furniture that a click would place. */
