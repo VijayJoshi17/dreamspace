@@ -62,7 +62,7 @@ export function FinishPicker({ label, use, value, set, setHome }: Props) {
       </div>
       <div className="button-row">
         <label className="button color-input">
-          <Pipette size={15} aria-hidden="true" />
+          <Pipette size={16} aria-hidden="true" />
           Custom colour
           <input
             ref={input}
@@ -82,7 +82,7 @@ export function FinishPicker({ label, use, value, set, setHome }: Props) {
           disabled={!value.color}
           onClick={() => choose({ material: value.material })}
         >
-          <RotateCcw size={15} />
+          <RotateCcw size={16} />
         </button>
       </div>
     </fieldset>

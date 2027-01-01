@@ -28,7 +28,7 @@ export function Dialog({ open, title, onClose, children }: Props) {
           <header>
             <h2 id={id}>{title}</h2>
             <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
-              <X size={18} />
+              <X size={16} />
             </button>
           </header>
           {children}
