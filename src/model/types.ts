@@ -66,6 +66,19 @@ export const itemSchema = z.object({
   finishes: z.record(z.string().max(64), finishSchema),
 });
 
+/** A picture of an existing plan to draw over, from its top left corner. */
+export const traceSchema = z.object({
+  src: z
+    .string()
+    .max(12_000_000)
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/),
+  x: metres,
+  y: metres,
+  width: size,
+  height: size,
+  opacity: z.number().min(0).max(1),
+});
+
 export const designSchema = z.object({
   id,
   name: z.string().max(120),
@@ -74,6 +87,7 @@ export const designSchema = z.object({
   openings: z.record(id, openingSchema),
   rooms: z.record(id, roomSchema),
   items: z.record(id, itemSchema),
+  trace: traceSchema.optional(),
 });
 
 export const roofSchema = z.object({
@@ -98,6 +112,7 @@ export type Finish = z.infer<typeof finishSchema>;
 export type Point = z.infer<typeof pointSchema>;
 export type Wall = z.infer<typeof wallSchema>;
 export type Opening = z.infer<typeof openingSchema>;
+export type Trace = z.infer<typeof traceSchema>;
 export type Room = z.infer<typeof roomSchema>;
 export type Item = z.infer<typeof itemSchema>;
 /** One floor of a home: what the editor works on at a time. */

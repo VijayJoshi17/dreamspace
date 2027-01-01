@@ -12,11 +12,12 @@ export type Tool =
   | { type: 'select' }
   | { type: 'wall' }
   | { type: 'room' }
+  | { type: 'trace'; mode: 'move' | 'scale' }
   | { type: 'opening'; style: string }
   | { type: 'item'; item: Item };
 
 /** The catalogue shown beside the tools. */
-export type PanelName = 'doors' | 'windows' | 'furniture';
+export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -43,6 +44,8 @@ interface EditorStore {
   selection: Selection | null;
   /** First corner of the wall or room being drawn. */
   draft: Point | null;
+  /** The line marked on the picture to set its scale. */
+  line: [Point, Point] | null;
   panel: PanelName | null;
   /** The door or window that a click would place, shown in both views. */
   ghost: Opening | null;
@@ -57,6 +60,7 @@ interface EditorStore {
   setTool: (tool: Tool) => void;
   select: (selection: Selection | null) => void;
   setDraft: (draft: Point | null) => void;
+  setLine: (line: [Point, Point] | null) => void;
   setPanel: (panel: PanelName | null) => void;
   setGhost: (ghost: Opening | null) => void;
   setGhostItem: (item: Item | null) => void;
@@ -72,6 +76,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   tool: { type: 'select' },
   selection: null,
   draft: null,
+  line: null,
   panel: null,
   ghost: null,
   ghostItem: null,
@@ -88,11 +93,13 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     }
     set({ units });
   },
-  setTool: (tool) => set({ tool, draft: null, ghost: null, ghostItem: null, selection: null }),
+  setTool: (tool) =>
+    set({ tool, draft: null, line: null, ghost: null, ghostItem: null, selection: null }),
   select: (selection) => set({ selection }),
   setDraft: (draft) => set({ draft }),
+  setLine: (line) => set({ line, draft: null }),
   setPanel: (panel) =>
-    set({ panel, tool: { type: 'select' }, draft: null, ghost: null, ghostItem: null }),
+    set({ panel, tool: { type: 'select' }, draft: null, line: null, ghost: null, ghostItem: null }),
   setGhost: (ghost) => set({ ghost }),
   setGhostItem: (ghostItem) => set({ ghostItem }),
   startPlacing: (id) => {

@@ -1,4 +1,12 @@
-import { Armchair, DoorOpen, Grid2x2, MousePointer2, PenLine, Square } from 'lucide-react';
+import {
+  Armchair,
+  DoorOpen,
+  Grid2x2,
+  Image as ImageIcon,
+  MousePointer2,
+  PenLine,
+  Square,
+} from 'lucide-react';
 import { useEditor, type Tool } from '../store/editor';
 
 const TOOLS = [
@@ -11,6 +19,7 @@ const PANELS = [
   { name: 'furniture', label: 'Furnish', icon: Armchair },
   { name: 'doors', label: 'Doors', icon: DoorOpen },
   { name: 'windows', label: 'Windows', icon: Grid2x2 },
+  { name: 'trace', label: 'Trace', icon: ImageIcon },
 ] as const;
 
 export function ToolRail() {

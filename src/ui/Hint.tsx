@@ -4,7 +4,7 @@ import { useWalk } from '../store/walk';
 
 /** One line on what to do next with the current tool. */
 export function Hint() {
-  const { tool, draft } = useEditor();
+  const { tool, draft, line } = useEditor();
   const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
   const walking = useWalk((s) => s.walker !== null);
   let text: string | null = null;
@@ -21,6 +21,13 @@ export function Hint() {
     text = 'Click a wall to place it. Esc to stop.';
   } else if (tool.type === 'item') {
     text = 'Click to place it. Q and E rotate, Shift-click places several, Esc to stop.';
+  } else if (tool.type === 'trace') {
+    text =
+      tool.mode === 'move'
+        ? 'Drag the picture into place.'
+        : line
+          ? 'Type the real length of the line in the panel.'
+          : 'Click both ends of something whose length you know.';
   } else if (empty) {
     text = 'Start with the Room tool, or draw wall by wall.';
   }

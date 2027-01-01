@@ -4,6 +4,7 @@ import { CATEGORIES, ITEMS, searchItems, type Category, type ItemType } from '..
 import { OPENINGS, type OpeningPreset } from '../catalog/openings';
 import { formatLength } from '../model/units';
 import { useEditor } from '../store/editor';
+import { TracePanel } from './TracePanel';
 import { useThumbnail } from './useThumbnail';
 
 /** Things that can be added to the design, beside the tool rail. */
@@ -15,6 +16,13 @@ export function Catalogue() {
   }
   if (panel === 'windows') {
     return <OpeningPanel title="Windows" items={OPENINGS.filter((o) => o.kind === 'window')} />;
+  }
+  if (panel === 'trace') {
+    return (
+      <CataloguePanel title="Trace">
+        <TracePanel />
+      </CataloguePanel>
+    );
   }
   return null;
 }
