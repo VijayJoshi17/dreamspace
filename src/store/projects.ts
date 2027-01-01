@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { newId } from '../model/operations';
 import { parseHome } from '../model/parse';
+import { fromShareHash, isShareHash } from '../model/share';
 import type { Home } from '../model/types';
 import { useDesign } from './design';
 import { useEditor } from './editor';
@@ -138,6 +139,22 @@ export async function removeHome(id: string) {
   await refreshHomes();
 }
 
+/** Opens the home in a shared link as a new one, next to those already here. */
+async function openShared() {
+  const { hash } = window.location;
+  if (!isShareHash(hash)) return;
+  // Reloading later must not bring it back a second time.
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  try {
+    const home = await fromShareHash(hash);
+    useEditor.getState().setDialog(null);
+    await openNew({ ...home, id: newId() });
+    useProjects.setState({ notice: `“${home.name}” was opened from a link and is now yours.` });
+  } catch (error) {
+    useProjects.setState({ dialog: false, notice: (error as Error).message });
+  }
+}
+
 /** Opens the most recent home and starts saving changes. Called once. */
 export async function start() {
   let homes: SavedHome[] = [];
@@ -158,6 +175,8 @@ export async function start() {
     clearTimeout(timer);
     timer = setTimeout(save, DELAY);
   });
+  await openShared();
+  window.addEventListener('hashchange', () => void openShared());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void save();
   });
