@@ -1,4 +1,4 @@
-import { FileUp, Plus, Trash2, X } from 'lucide-react';
+import { FileUp, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TEMPLATES } from '../catalog/templates';
 import { emptyHome } from '../model/home';
@@ -12,34 +12,25 @@ import {
   useProjects,
 } from '../store/projects';
 import type { SavedHome } from '../store/storage';
+import { Dialog } from './Dialog';
 import { HomeThumbnail } from './HomeThumbnail';
 
 export function ProjectsDialog() {
   const open = useProjects((s) => s.dialog);
+  const empty = useProjects((s) => s.homes.length === 0);
   const setDialog = useProjects((s) => s.setDialog);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (!open) return dialog.current?.close();
-    dialog.current?.showModal();
-    useProjects.getState().setNotice(null);
-    void refreshHomes();
-  }, [open]);
-
   return (
-    <dialog
-      ref={dialog}
-      className="projects"
-      aria-labelledby="projects-title"
+    <Dialog
+      open={open}
+      title={empty ? 'Design your home' : 'Your homes'}
       onClose={() => setDialog(false)}
-      onClick={(e) => e.target === e.currentTarget && setDialog(false)}
     >
-      {open && <Content onClose={() => setDialog(false)} />}
-    </dialog>
+      <Content />
+    </Dialog>
   );
 }
 
-function Content({ onClose }: { onClose: () => void }) {
+function Content() {
   const homes = useProjects((s) => s.homes);
   const notice = useProjects((s) => s.notice);
   const current = useDesign((s) => s.home.id);
@@ -47,15 +38,13 @@ function Content({ onClose }: { onClose: () => void }) {
   const [templates] = useState(() => TEMPLATES.map((t) => ({ ...t, home: t.build() })));
   const file = useRef<HTMLInputElement>(null);
 
-  return (
-    <div className="content">
-      <header>
-        <h2 id="projects-title">{homes.length ? 'Your homes' : 'Design your home'}</h2>
-        <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
-          <X size={18} />
-        </button>
-      </header>
+  useEffect(() => {
+    useProjects.getState().setNotice(null);
+    void refreshHomes();
+  }, []);
 
+  return (
+    <>
       {homes.length > 0 && (
         <ul className="homes">
           {homes.map((saved) => (
@@ -107,7 +96,7 @@ function Content({ onClose }: { onClose: () => void }) {
           }}
         />
       </footer>
-    </div>
+    </>
   );
 }
 

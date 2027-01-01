@@ -1,4 +1,4 @@
-import { Download, FolderOpen, Redo2, Undo2 } from 'lucide-react';
+import { Download, FolderOpen, ListChecks, Redo2, Undo2 } from 'lucide-react';
 import { useDesign } from '../store/design';
 import { useEditor, type View } from '../store/editor';
 import { useProjects } from '../store/projects';
@@ -15,6 +15,7 @@ export function TopBar() {
   const canUndo = useDesign((s) => s.past.length > 0);
   const canRedo = useDesign((s) => s.future.length > 0);
   const setDialog = useProjects((s) => s.setDialog);
+  const openDialog = useEditor((s) => s.setDialog);
   const units = useEditor((s) => s.units);
   const view = useEditor((s) => s.view);
   const setView = useEditor((s) => s.setView);
@@ -62,6 +63,9 @@ export function TopBar() {
         ))}
       </div>
       <div className="spacer" />
+      <button type="button" className="button" onClick={() => openDialog('list')}>
+        <ListChecks size={16} /> List
+      </button>
       <button
         type="button"
         className="button"

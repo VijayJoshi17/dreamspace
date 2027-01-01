@@ -7,6 +7,7 @@ import { Hint } from './ui/Hint';
 import { Inspector } from './ui/Inspector';
 import { Notice } from './ui/Notice';
 import { ProjectsDialog } from './ui/ProjectsDialog';
+import { ShoppingList } from './ui/ShoppingList';
 import { ToolRail } from './ui/ToolRail';
 import { TopBar } from './ui/TopBar';
 import { useShortcuts } from './ui/useShortcuts';
@@ -21,6 +22,7 @@ export function App() {
     <div className="app">
       <TopBar />
       <ProjectsDialog />
+      <ShoppingList />
       <Notice />
       <ToolRail />
       <Catalogue />

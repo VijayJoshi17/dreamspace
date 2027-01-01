@@ -56,6 +56,8 @@ interface EditorStore {
   /** The line marked on the picture to set its scale. */
   line: [Point, Point] | null;
   panel: PanelName | null;
+  /** A window that is open over the app. */
+  dialog: 'list' | null;
   /** The door or window that a click would place, shown in both views. */
   ghost: Opening | null;
   /** The furniture that a click would place. */
@@ -73,6 +75,7 @@ interface EditorStore {
   selectItems: (ids: string[]) => void;
   setDraft: (draft: Point | null) => void;
   setLine: (line: [Point, Point] | null) => void;
+  setDialog: (dialog: EditorStore['dialog']) => void;
   setPanel: (panel: PanelName | null) => void;
   setGhost: (ghost: Opening | null) => void;
   setGhostItem: (item: Item | null) => void;
@@ -91,6 +94,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   draft: null,
   line: null,
   panel: null,
+  dialog: null,
   ghost: null,
   ghostItem: null,
 
@@ -117,6 +121,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     }),
   setDraft: (draft) => set({ draft }),
   setLine: (line) => set({ line, draft: null }),
+  setDialog: (dialog) => set({ dialog }),
   setPanel: (panel) =>
     set({ panel, tool: { type: 'select' }, draft: null, line: null, ghost: null, ghostItem: null }),
   setGhost: (ghost) => set({ ghost }),
