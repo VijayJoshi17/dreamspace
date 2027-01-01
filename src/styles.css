@@ -923,6 +923,52 @@ dialog {
   box-shadow: 0 20px 60px rgb(27 42 51 / 30%);
 }
 
+dialog.narrow {
+  width: min(420px, calc(100vw - 24px));
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.account > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.account input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.account .error {
+  margin: 0;
+}
+
+.button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.button.primary:hover:enabled {
+  background: #2c404c;
+}
+
+.button[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
 dialog::backdrop {
   background: rgb(27 42 51 / 45%);
 }
@@ -1609,6 +1655,7 @@ dialog h3 {
   .scene-controls .time,
   .floors > button,
   .search input,
+  .account input,
   .field input,
   .field select,
   .ideas select,

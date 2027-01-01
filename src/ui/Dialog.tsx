@@ -4,12 +4,14 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 interface Props {
   open: boolean;
   title: string;
+  /** For a few lines or a short form. */
+  narrow?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
 /** A window over the app. Its content only exists while it is open. */
-export function Dialog({ open, title, onClose, children }: Props) {
+export function Dialog({ open, title, narrow, onClose, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -19,6 +21,7 @@ export function Dialog({ open, title, onClose, children }: Props) {
   return (
     <dialog
       ref={dialog}
+      className={narrow ? 'narrow' : undefined}
       aria-labelledby={id}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}

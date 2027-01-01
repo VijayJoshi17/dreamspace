@@ -1,6 +1,8 @@
-import { Download, FolderOpen, Keyboard, ListChecks, Redo2, Undo2 } from 'lucide-react';
+import { Download, FolderOpen, Keyboard, ListChecks, Redo2, Undo2, UserRound } from 'lucide-react';
+import { useAccount } from '../store/account';
 import { useDesign } from '../store/design';
 import { useEditor, type View } from '../store/editor';
+import { ONLINE } from '../store/online';
 import { useProjects } from '../store/projects';
 
 const VIEWS: { view: View; label: string; key: string }[] = [
@@ -68,6 +70,7 @@ export function TopBar() {
       <button type="button" className="button" onClick={() => openDialog('export')}>
         <Download size={16} /> <span>Export</span>
       </button>
+      {ONLINE && <AccountButton />}
       <button
         type="button"
         className="icon-button help"
@@ -89,12 +92,34 @@ export function TopBar() {
   );
 }
 
+function AccountButton() {
+  const user = useAccount((s) => s.user);
+  const setOpen = useAccount((s) => s.setOpen);
+  return (
+    <button
+      type="button"
+      className="button"
+      title={user ? `Signed in as ${user.email}` : 'Save your homes online'}
+      onClick={() => setOpen(true)}
+    >
+      <UserRound size={16} /> <span>{user ? 'Account' : 'Sign in'}</span>
+    </button>
+  );
+}
+
 const STATUS = { saved: 'Saved', saving: 'Saving…', failed: 'Not saved' };
+const ONLINE_STATUS = {
+  synced: 'Saved online',
+  syncing: 'Saving online…',
+  offline: 'Saved on this device',
+  problem: 'Saved on this device',
+};
 
 function HomeName() {
   const name = useDesign((s) => s.home.name);
   const applyHome = useDesign((s) => s.applyHome);
   const status = useProjects((s) => s.status);
+  const online = useAccount((s) => s.user && s.state);
   return (
     <>
       <input
@@ -116,10 +141,12 @@ function HomeName() {
         title={
           status === 'failed'
             ? 'This browser does not allow saving. Export a design file to keep your work.'
-            : undefined
+            : online === 'offline'
+              ? 'It will be saved online once you are connected again.'
+              : undefined
         }
       >
-        {STATUS[status]}
+        {status === 'saved' && online ? ONLINE_STATUS[online] : STATUS[status]}
       </span>
     </>
   );

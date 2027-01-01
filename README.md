@@ -44,6 +44,9 @@ It runs entirely in the browser. There is no account, and your homes stay on you
 
 Everything saves as you go, and every change can be undone. Press `?` in the app for the keyboard shortcuts.
 
+Homes are kept in your browser. With [a Supabase project](docs/ONLINE.md), people can also
+sign in by email and find their homes on every device.
+
 ## Develop
 
 You need Node.js 22 or newer.
