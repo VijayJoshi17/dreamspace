@@ -1,18 +1,29 @@
+import { lazy, Suspense } from 'react';
 import { PlanView } from './plan/PlanView';
+import { useEditor } from './store/editor';
 import { Hint } from './ui/Hint';
 import { Inspector } from './ui/Inspector';
 import { ToolRail } from './ui/ToolRail';
 import { TopBar } from './ui/TopBar';
 import { useShortcuts } from './ui/useShortcuts';
 
+// three.js is most of the download, so the plan does not wait for it.
+const SceneView = lazy(() => import('./scene/SceneView').then((m) => ({ default: m.SceneView })));
+
 export function App() {
   useShortcuts();
+  const view = useEditor((s) => s.view);
   return (
     <div className="app">
       <TopBar />
       <ToolRail />
       <main>
-        <PlanView />
+        {view !== '3d' && <PlanView />}
+        {view !== 'plan' && (
+          <Suspense fallback={<div className="scene" />}>
+            <SceneView />
+          </Suspense>
+        )}
         <Hint />
         <Inspector />
       </main>

@@ -12,6 +12,8 @@ export type View = 'plan' | 'split' | '3d';
 
 interface EditorStore {
   view: View;
+  /** Hides the outside walls between the camera and the rooms. */
+  cutaway: boolean;
   units: Units;
   tool: Tool;
   selection: Selection | null;
@@ -19,6 +21,7 @@ interface EditorStore {
   draft: Point | null;
 
   setView: (view: View) => void;
+  setCutaway: (cutaway: boolean) => void;
   setUnits: (units: Units) => void;
   setTool: (tool: Tool) => void;
   select: (selection: Selection | null) => void;
@@ -26,13 +29,15 @@ interface EditorStore {
 }
 
 export const useEditor = create<EditorStore>()((set) => ({
-  view: 'plan',
+  view: 'split',
+  cutaway: true,
   units: 'metric',
   tool: { type: 'select' },
   selection: null,
   draft: null,
 
   setView: (view) => set({ view }),
+  setCutaway: (cutaway) => set({ cutaway }),
   setUnits: (units) => set({ units }),
   setTool: (tool) => set({ tool, draft: null, selection: null }),
   select: (selection) => set({ selection }),

@@ -11,7 +11,7 @@ export function useShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const { undo, redo } = useDesign.getState();
-      const { setTool } = useEditor.getState();
+      const { setTool, setView } = useEditor.getState();
       const key = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (key === 'z') (e.shiftKey ? redo : undo)();
@@ -21,6 +21,9 @@ export function useShortcuts() {
       else if (key === 'v') setTool({ type: 'select' });
       else if (key === 'w') setTool({ type: 'wall' });
       else if (key === 'r') setTool({ type: 'room' });
+      else if (key === '1') setView('plan');
+      else if (key === '2') setView('split');
+      else if (key === '3') setView('3d');
       else if (key === 'escape') escape();
       else if (key === 'delete' || key === 'backspace') deleteSelection();
       else return;

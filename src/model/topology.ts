@@ -28,8 +28,8 @@ export interface Face {
 export interface Topology {
   faces: Face[];
   outlines: Record<string, WallOutline>;
-  /** Number of walls meeting at each point. */
-  degree: Record<string, number>;
+  /** The face on each side of a wall, as an index into `faces`. */
+  sides: Record<string, { left?: number; right?: number }>;
 }
 
 interface Edge {
@@ -49,12 +49,11 @@ export function topology({ points, walls }: Graph): Topology {
   if (hit && hit.points === points) return hit.value;
 
   const around = edgesAround(points, Object.values(walls));
-  const degree: Record<string, number> = {};
-  for (const [id, edges] of around) degree[id] = edges.length;
+  const faces = findFaces(points, walls);
   const value = {
-    faces: findFaces(points, walls),
+    faces,
     outlines: findOutlines(points, walls, around),
-    degree,
+    sides: findSides(walls, faces),
   };
   cache.set(walls, { points, value });
   return value;
@@ -126,6 +125,31 @@ function findFaces(points: Design['points'], walls: Design['walls']): Face[] {
   return inner.map(({ points, holes }) => ({ points, holes }));
 }
 
+function findSides(walls: Design['walls'], faces: Face[]) {
+  const between = wallsByEnds(walls);
+  const sides: Topology['sides'] = {};
+  for (const id of Object.keys(walls)) sides[id] = {};
+  faces.forEach((face, index) => {
+    for (const ring of [face.points, ...face.holes]) {
+      ring.forEach((from, i) => {
+        const wall = between.get(`${from} ${ring[(i + 1) % ring.length]!}`)!;
+        sides[wall.id]![wall.a === from ? 'left' : 'right'] = index;
+      });
+    }
+  });
+  return sides;
+}
+
+/** Looks walls up by `from to`, in either direction. */
+function wallsByEnds(walls: Design['walls']) {
+  const between = new Map<string, Wall>();
+  for (const w of Object.values(walls)) {
+    between.set(`${w.a} ${w.b}`, w);
+    between.set(`${w.b} ${w.a}`, w);
+  }
+  return between;
+}
+
 function findOutlines(
   points: Design['points'],
   walls: Design['walls'],
@@ -166,11 +190,7 @@ export function wallPolygon(design: Graph, wall: Wall): Point[] {
 
 /** A ring of walls moved inwards to where the wall surfaces are. */
 function surfaceRing(design: Graph, ring: string[]): Point[] {
-  const between = new Map<string, Wall>();
-  for (const w of Object.values(design.walls)) {
-    between.set(`${w.a} ${w.b}`, w);
-    between.set(`${w.b} ${w.a}`, w);
-  }
+  const between = wallsByEnds(design.walls);
   const faces = ring.map((id, i) => {
     const next = ring[(i + 1) % ring.length]!;
     const from = design.points[id]!;
@@ -188,4 +208,15 @@ function surfaceRing(design: Graph, ring: string[]): Point[] {
 export function floorArea(design: Graph, face: Face): number {
   const areas = [face.points, ...face.holes].map((r) => signedArea(surfaceRing(design, r)));
   return Math.max(0, areas.reduce((sum, a) => sum + a, 0));
+}
+
+/** Each room with its face and the corner positions of its boundaries. */
+export function roomShapes(design: Design) {
+  const byRing = new Map(topology(design).faces.map((f) => [f.points.join(' '), f]));
+  return Object.values(design.rooms).flatMap((room) => {
+    const face = byRing.get(room.points.join(' '));
+    if (!face) return [];
+    const ring = (ids: string[]) => ids.map((id) => design.points[id]!);
+    return [{ room, face, outer: ring(face.points), holes: face.holes.map(ring) }];
+  });
 }
