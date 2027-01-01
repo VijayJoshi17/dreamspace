@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Box,
   FileDown,
   Image as ImageIcon,
@@ -17,9 +18,12 @@ import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { enterHome, leaveHome, useWalk } from '../store/walk';
 import { Dialog } from './Dialog';
+import { PresentationForm } from './PresentationForm';
 import { download } from './download';
 
 interface Option {
+  /** Asks for more before it starts. */
+  form?: 'presentation';
   name: string;
   detail: string;
   icon: LucideIcon;
@@ -39,6 +43,13 @@ async function inScene(run: (state: RootState) => Promise<Blob>, suffix: string)
 }
 
 const OPTIONS: Option[] = [
+  {
+    name: 'Presentation',
+    detail: 'Pictures, plans and the shopping list, to print or keep as a PDF',
+    icon: BookOpen,
+    form: 'presentation',
+    run: () => {},
+  },
   {
     name: 'Design file',
     detail: 'To keep as a backup or open on another computer',
@@ -96,7 +107,7 @@ const OPTIONS: Option[] = [
     icon: Printer,
     run: () => {
       const { home, units } = now();
-      printPlans(home, units);
+      return printPlans(home, units);
     },
   },
   {
@@ -151,6 +162,7 @@ export function ExportDialog() {
 
 function Options() {
   const empty = useDesign((s) => s.home.floors.every((f) => Object.keys(f.walls).length === 0));
+  const [form, setForm] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -168,20 +180,21 @@ function Options() {
     setBusy(null);
   };
 
+  if (form) return <PresentationForm onBack={() => setForm(false)} />;
   return (
     <>
       <ul className="options">
-        {OPTIONS.map((option, i) => {
+        {OPTIONS.map((option) => {
           const { name, detail, icon: Icon } = option;
           return (
             <li key={name}>
               <button
                 type="button"
-                disabled={empty && i > 0}
+                disabled={empty && name !== 'Design file'}
                 // Disabling it for real would take the focus out of the window.
                 aria-disabled={busy !== null}
                 aria-busy={busy === name}
-                onClick={() => start(option)}
+                onClick={() => (option.form ? setForm(true) : start(option))}
               >
                 <Icon size={20} />
                 <strong>{name}</strong>

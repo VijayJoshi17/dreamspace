@@ -40,6 +40,10 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - The sink, hob and fridge get places with worktop beside them, in easy reach of each other
 - Choose fronts and a worktop, and get a list of every cabinet with its width
 
+**Show it to others**
+
+- A presentation with pictures of every furnished room, plans to scale, finishes and the shopping list, to print or save as a PDF
+
 **Try versions**
 
 - Change things in a copy of your home, then see both side by side with their costs, open floor and layout problems
