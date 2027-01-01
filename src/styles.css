@@ -889,6 +889,8 @@ input {
 }
 
 dialog {
+  width: min(860px, calc(100vw - 24px));
+  max-height: calc(100dvh - 48px);
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -900,33 +902,28 @@ dialog::backdrop {
   background: rgb(27 42 51 / 45%);
 }
 
-.projects {
-  width: min(860px, calc(100vw - 24px));
-  max-height: calc(100dvh - 48px);
-}
-
-.projects .content {
+dialog .content {
   padding: 20px 24px;
 }
 
-.projects header,
-.projects footer {
+dialog header,
+dialog footer {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.projects footer .hint {
+dialog footer .hint {
   flex: 1;
 }
 
-.projects h2 {
+dialog h2 {
   flex: 1;
   font-size: 20px;
   letter-spacing: -0.02em;
 }
 
-.projects h3 {
+dialog h3 {
   margin-top: 8px;
   font-size: 14px;
 }
@@ -1181,4 +1178,78 @@ dialog::backdrop {
 .zoom-controls button[aria-pressed='true'] {
   background: var(--ink);
   color: #fff;
+}
+
+/* Shopping list ----------------------------------------------------------- */
+
+.table-scroll {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.list th,
+.list td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.list thead th {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.list .heading > * {
+  padding-top: 16px;
+  font-weight: 650;
+}
+
+.list .number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.list input {
+  width: 92px;
+  height: 28px;
+  text-align: right;
+}
+
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 1px solid rgb(27 42 51 / 25%);
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.currency {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 1;
+}
+
+.total strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.total small {
+  color: var(--muted);
 }

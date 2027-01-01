@@ -114,6 +114,12 @@ export const roofSchema = z.object({
   finish: finishSchema,
 });
 
+export const costsSchema = z.object({
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  /** By what they are for: one piece, or a square metre. */
+  prices: z.record(z.string().max(200), z.number().min(0).max(1e9)),
+});
+
 export const homeSchema = z.object({
   version: z.literal(1),
   id,
@@ -121,6 +127,7 @@ export const homeSchema = z.object({
   /** From the bottom up. */
   floors: z.array(designSchema).min(1).max(20),
   roof: roofSchema.optional(),
+  costs: costsSchema.optional(),
 });
 
 export type Finish = z.infer<typeof finishSchema>;
@@ -134,5 +141,6 @@ export type Item = z.infer<typeof itemSchema>;
 /** One floor of a home: what the editor works on at a time. */
 export type Design = z.infer<typeof designSchema>;
 export type Roof = z.infer<typeof roofSchema>;
+export type Costs = z.infer<typeof costsSchema>;
 export type Home = z.infer<typeof homeSchema>;
 export type Side = 'left' | 'right';
