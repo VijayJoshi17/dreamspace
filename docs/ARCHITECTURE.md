@@ -56,6 +56,12 @@ kind of entry.
 Documents are immutable, so undo is a list of references. Dragging updates the
 document live but records a single history step.
 
+### Saving: in the browser first, on a server later
+The site is static, and homes are kept in IndexedDB. Only `src/store/storage.ts`
+knows that: it lists, saves and deletes whole homes, and refuses to overwrite a
+newer copy. Saving online can take its place behind the same functions. That
+needs accounts and a host for the data, which are still to be chosen.
+
 ## Conventions
 
 - Lengths are metres, angles are radians.

@@ -54,6 +54,9 @@ npm run check    # types, lint, unit tests and build
 npm run e2e      # browser tests; first run: npx playwright install chromium
 ```
 
+Every change to `main` that passes its checks is published to GitHub Pages, once that is
+switched on under Settings, Pages, with “GitHub Actions” as the source.
+
 `npm run build` writes a static site to `dist`, which any web server can host from any folder.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code fits together
