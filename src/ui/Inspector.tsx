@@ -22,6 +22,7 @@ import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { useWalk } from '../store/walk';
 import { FinishPicker } from './FinishPicker';
+import { Ideas } from './Ideas';
 import { LengthField, NumberField } from './NumberField';
 
 const ROOM_NAMES = [
@@ -267,8 +268,9 @@ function RoomInspector({ id }: { id: string }) {
       </dl>
       <p className="hint">Drag the room on the plan to move it with everything in it.</p>
       <Tabs
-        label="Surface to decorate"
+        label="What to change"
         tabs={{
+          Ideas: <Ideas key={id} room={room} />,
           Floor: (
             <FinishPicker
               label="Floor"
