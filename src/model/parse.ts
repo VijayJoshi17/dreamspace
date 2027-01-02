@@ -23,7 +23,14 @@ export function parseHome(text: string): Home {
 }
 
 function checkFloor(design: Design): Design {
-  for (const table of [design.walls, design.openings, design.rooms, design.items, design.notes]) {
+  for (const table of [
+    design.walls,
+    design.openings,
+    design.rooms,
+    design.items,
+    design.notes,
+    design.areas,
+  ]) {
     for (const [key, entry] of Object.entries(table)) {
       if (entry.id !== key) throw new Error('This design file is damaged.');
     }

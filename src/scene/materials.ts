@@ -42,9 +42,9 @@ function textureFor(name: PatternName, use: 'color' | 'relief'): DataTexture {
 }
 
 /** The material for a finish, shared by everything that uses the same one. */
-export function materialFor(finish: Finish, lit = true): MeshStandardMaterial {
+export function materialFor(finish: Finish, lit = true, ground = false): MeshStandardMaterial {
   const color = finishColor(finish);
-  const key = `${finish.material} ${color}${lit ? '' : ' off'}`;
+  const key = `${finish.material} ${color}${lit ? '' : ' off'}${ground ? ' ground' : ''}`;
   const hit = materials.get(key);
   if (hit) return hit;
 
@@ -55,7 +55,8 @@ export function materialFor(finish: Finish, lit = true): MeshStandardMaterial {
     metalness,
     transparent: opacity < 1,
     opacity,
-    depthWrite: opacity === 1,
+    // What lies on the ground is drawn in order instead, as it is all at one height.
+    depthWrite: opacity === 1 && !ground,
     emissive: new Color(glow ? color : '#000000'),
     emissiveIntensity: lit ? glow : 0,
     map: pattern ? textureFor(pattern, 'color') : null,

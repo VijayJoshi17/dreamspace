@@ -297,6 +297,65 @@ test('let the roof come down into a room', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
+test('draw a garden around a home', async ({ page }) => {
+  await start(page, /Studio/);
+  await view(page, 'Plan');
+  await page.getByRole('button', { name: 'Garden', exact: true }).click();
+  const home = (await page.locator('.plan-wall').first().boundingBox())!;
+  const [x, y] = [home.x, home.y];
+  const areas = page.locator('.plan-area');
+
+  // A rectangle, in one stroke.
+  await page.getByRole('button', { name: 'Terrace' }).click();
+  await page.mouse.move(x + 40, y - 20);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y - 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(areas).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Terrace' })).toBeVisible();
+
+  // Corner by corner, back to the first one.
+  await page.getByRole('button', { name: 'Flower bed' }).click();
+  for (const [dx, dy] of [
+    [-20, 20],
+    [-90, 20],
+    [-90, 120],
+    [-20, 20],
+  ] as const) {
+    await page.mouse.click(x + dx, y + dy);
+  }
+  await expect(areas).toHaveCount(2);
+  await expect(page.locator('[data-corner]')).toHaveCount(3);
+
+  // A path ends where it is clicked twice.
+  await page.getByRole('button', { name: 'Path' }).click();
+  await page.mouse.click(x + 20, y - 100);
+  await page.mouse.dblclick(x - 100, y - 100);
+  await expect(areas).toHaveCount(3);
+  await expect(page.getByLabel('Width')).toHaveValue('1.20 m');
+
+  // A new corner comes from the middle of a side.
+  const middle = (await page.locator('[data-between]').first().boundingBox())!;
+  await page.mouse.move(middle.x + 4, middle.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(middle.x, middle.y - 30, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('[data-corner]')).toHaveCount(3);
+
+  await page.keyboard.press('Delete');
+  await expect(areas).toHaveCount(2);
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(areas).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Make a garden' }).click();
+  await expect(areas).toHaveCount(4);
+  await page.locator('.areas button', { hasText: 'Lawn' }).click();
+  await page.getByText('Edge', { exact: true }).click();
+  await page.getByRole('button', { name: 'Fence', exact: true }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByText('Fence, 110 cm')).toBeVisible();
+});
+
 test('a dormer gives an attic more headroom', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Attic flat/ }).click();

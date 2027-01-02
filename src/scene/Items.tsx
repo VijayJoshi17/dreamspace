@@ -126,7 +126,15 @@ const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY, tilt, lit }:
   );
 });
 
-function ItemParts({ item, type, lit = true }: { item: Item; type: ItemType; lit?: boolean }) {
+export function ItemParts({
+  item,
+  type,
+  lit = true,
+}: {
+  item: Item;
+  type: ItemType;
+  lit?: boolean;
+}) {
   const { width, depth, height } = item;
   const parts = useMemo(
     () => itemGeometries(type, width, depth, height),

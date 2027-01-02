@@ -11,6 +11,7 @@ import {
   type Line,
 } from '../catalog/quantities';
 import type { Costs } from '../model/types';
+import { formatLength } from '../model/units';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { Dialog } from './Dialog';
@@ -204,7 +205,11 @@ function Row(props: {
         )}
       </td>
       <td className="number">
-        {line.unit === 'piece' ? quantity : `${quantity.toFixed(1)} ${area}`}
+        {line.unit === 'piece'
+          ? quantity
+          : line.unit === 'm'
+            ? formatLength(line.quantity, units)
+            : `${quantity.toFixed(1)} ${area}`}
       </td>
       <td className="number">
         {!owned && (

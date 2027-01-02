@@ -210,6 +210,42 @@ const seams: Pattern = (u) => {
   return d < 0.03 ? 1 : 0.72 + 0.16 * step(0.03, 0.06, d);
 };
 
+/** Blades in all directions, with lighter and darker patches. */
+const grass: Pattern = (u, v) =>
+  0.56 +
+  0.3 * noise(u, v, 150, 110, 5) +
+  0.1 * noise(u, v, 60, 60, 8) +
+  0.06 * layered(u, v, 3, 3, 3, 2);
+
+const gravel: Pattern = (u, v) => {
+  const { distance, value } = scattered(u, v, 34, 6);
+  return (0.62 + 0.38 * value) * mix(1, 0.55, step(0.25, 0.75, distance));
+};
+
+const cobbles: Pattern = (u, v) => {
+  const row = mod(Math.floor(v * 8), 8);
+  const x = u * 8 + (row % 2) / 2;
+  const [a, b] = [mod(x, 1) - 0.5, mod(v * 8, 1) - 0.5];
+  const tone = 0.76 + 0.24 * hash(mod(Math.floor(x), 8), row, 12);
+  // Nearly square, with round corners and a raised middle.
+  const edge = (a ** 4 + b ** 4) ** 0.25;
+  return tone * mix(1, 0.45, step(0.36, 0.48, edge)) * (0.94 + 0.06 * noise(u, v, 90, 90, 3));
+};
+
+const decking: Pattern = (u, v) => {
+  const row = mod(Math.floor(v * 7), 7);
+  const wood = grain(u, mod(v + hash(row, 2), 1));
+  return wood * (0.88 + 0.12 * hash(row, 5)) * mix(0.25, 1, joint(0.5, mod(v * 7, 1), 0, 0.05));
+};
+
+const soil: Pattern = (u, v) =>
+  0.55 + 0.3 * layered(u, v, 12, 12, 4, 7) + 0.15 * noise(u, v, 110, 110, 3);
+
+const ripples: Pattern = (u, v) => {
+  const shift = layered(u, v, 3, 3, 3, 6);
+  return 0.86 + 0.14 * noise(mod(u + shift * 0.1, 1), v, 7, 12, 4);
+};
+
 /** Patterns by name, with the size in metres of the area one tile covers. */
 export const PATTERNS = {
   grain: { pattern: (u, v) => grain(u, v), size: [1.4, 0.7] },
@@ -232,6 +268,13 @@ export const PATTERNS = {
   stripes: { pattern: stripes, size: [0.3, 0.3] },
   pantiles: { pattern: pantiles, size: [1.1, 1.4] },
   shingles: { pattern: shingles, size: [1.2, 1.2] },
+  grass: { pattern: grass, size: [1.6, 1.6] },
+  gravel: { pattern: gravel, size: [0.9, 0.9] },
+  cobbles: { pattern: cobbles, size: [0.96, 0.96] },
+  paving: { pattern: tiles(2, { gap: 0.014 }), size: [1.2, 1.2] },
+  decking: { pattern: decking, size: [2.4, 1.05] },
+  soil: { pattern: soil, size: [1.5, 1.5] },
+  ripples: { pattern: ripples, size: [3, 3] },
   seams: { pattern: seams, size: [0.5, 0.5] },
   scallops: { pattern: scallops, size: [0.6, 0.6] },
 } satisfies Record<string, { pattern: Pattern; size: [number, number] }>;

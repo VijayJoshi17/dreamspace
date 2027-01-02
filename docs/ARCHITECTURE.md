@@ -117,6 +117,15 @@ dormers. How far a dormer goes back and how high it stands follow from the slope
 Only the top floor slopes:
 adding a floor above makes it level again.
 
+### The garden: flat areas in order
+
+Areas on the lowest floor (`Design.areas`) are corners, or a line with a width for a
+path. Their order is what lies on top of what, and the home is on top of them all. In
+3D they are all at one height: the ground writes no depth and is drawn in order before
+everything else, so nothing flickers. Fences, hedges and flowers are not stored.
+`catalog/garden.ts` derives them as ordinary furniture, which gives them a place in the
+plan, in 3D and in the way of people walking.
+
 ### Versions: homes of their own
 
 A version is a complete home that remembers which one it came from. That keeps

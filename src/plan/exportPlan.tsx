@@ -26,12 +26,18 @@ const isDrawn = (floor: Design) => sheetBounds(floor) !== null;
 
 /** One floor as a vector drawing that other programs can open. */
 export function planSvg(design: Design, units: Units): string {
-  const box = sheetBounds(design);
+  const box = sheetBounds(design, true);
   if (!box) throw new Error('There is nothing on this floor yet.');
   const holder = document.createElement('div');
   const size = (metres: number) => `${Math.round(metres * 100)}`;
   const root = render(
-    <PlanSheet design={design} units={units} width={size(box.width)} height={size(box.height)} />,
+    <PlanSheet
+      garden
+      design={design}
+      units={units}
+      width={size(box.width)}
+      height={size(box.height)}
+    />,
     holder,
   );
   const text = new XMLSerializer().serializeToString(holder.firstElementChild!);
@@ -41,7 +47,7 @@ export function planSvg(design: Design, units: Units): string {
 
 export async function planPicture(design: Design, units: Units): Promise<Blob> {
   const svg = planSvg(design, units);
-  const box = sheetBounds(design)!;
+  const box = sheetBounds(design, true)!;
   const k = Math.min(PIXELS_PER_METRE, MAX_PIXELS / Math.max(box.width, box.height));
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -89,32 +95,42 @@ function Legend() {
 /** Every floor on a page of its own, exactly to scale. */
 export function PlanPages({ home, units }: { home: Home; units: Units }) {
   return home.floors.filter(isDrawn).flatMap((floor) => {
-    const box = sheetBounds(floor)!;
-    const scale = printScale(box.width, box.height);
-    const size = (metres: number) => `${(metres * 1000) / scale}mm`;
-    const bar = [1, 2, 5, 10, 20, 50].find((m) => (m * 1000) / scale > 15) ?? 50;
     const wired = Object.values(floor.items).some(isElectrical);
-    return (wired ? [false, true] : [false]).map((electrical) => (
-      <section key={`${floor.id} ${electrical}`}>
-        <PlanSheet
-          design={floor}
-          units={units}
-          width={size(box.width)}
-          height={size(box.height)}
-          electrical={electrical}
-        />
-        <footer>
-          <strong>{home.name}</strong>
-          <span>{electrical ? `${floor.name}, electrical` : floor.name}</span>
-          <span>Scale 1:{scale} on A4</span>
-          {floor.slope && <span>Shaded: less than {formatLength(UPRIGHT, units)} high</span>}
-          <span className="scale-bar" style={{ width: size(bar) }}>
-            {bar} m
-          </span>
-          {electrical ? <Legend /> : <span>{new Date().toLocaleDateString()}</span>}
-        </footer>
-      </section>
-    ));
+    const sheets = [
+      '',
+      ...(wired ? ['electrical'] : []),
+      ...(Object.keys(floor.areas).length > 0 ? ['garden'] : []),
+    ];
+    return sheets.map((kind) => {
+      const electrical = kind === 'electrical';
+      const garden = kind === 'garden';
+      const box = sheetBounds(floor, garden)!;
+      const scale = printScale(box.width, box.height);
+      const size = (metres: number) => `${(metres * 1000) / scale}mm`;
+      const bar = [1, 2, 5, 10, 20, 50].find((m) => (m * 1000) / scale > 15) ?? 50;
+      return (
+        <section key={`${floor.id} ${kind}`}>
+          <PlanSheet
+            design={floor}
+            units={units}
+            width={size(box.width)}
+            height={size(box.height)}
+            electrical={electrical}
+            garden={garden}
+          />
+          <footer>
+            <strong>{home.name}</strong>
+            <span>{kind ? `${floor.name}, ${kind}` : floor.name}</span>
+            <span>Scale 1:{scale} on A4</span>
+            {floor.slope && <span>Shaded: less than {formatLength(UPRIGHT, units)} high</span>}
+            <span className="scale-bar" style={{ width: size(bar) }}>
+              {bar} m
+            </span>
+            {electrical ? <Legend /> : <span>{new Date().toLocaleDateString()}</span>}
+          </footer>
+        </section>
+      );
+    });
   });
 }
 

@@ -1,10 +1,11 @@
+import { areaKind } from '../catalog/garden';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { useWalk } from '../store/walk';
 
 /** One line on what to do next with the current tool. */
 export function Hint() {
-  const { tool, draft, line } = useEditor();
+  const { tool, draft, corners, line } = useEditor();
   const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
   // Nobody needs to be told twice, and it would cover the view.
   const walking = useWalk((s) => s.walker !== null && !s.moved);
@@ -19,6 +20,17 @@ export function Hint() {
     if (draft) keys = 'Or type a length and press Enter, Esc to finish';
   } else if (tool.type === 'room') {
     text = draft ? 'Click the opposite corner' : 'Drag out a rectangle for the room';
+  } else if (tool.type === 'area') {
+    const path = areaKind(tool.kind).width !== undefined;
+    if (corners.length === 0) {
+      text = path ? 'Click where it starts' : 'Drag out a rectangle, or click the first corner';
+    } else if (corners.length < (path ? 2 : 3)) text = 'Click the next corner';
+    else {
+      text = path
+        ? 'Click the next corner, or the last one again to finish'
+        : 'Click the next corner, or the first one to finish';
+      keys = 'Enter also finishes, Esc starts over';
+    }
   } else if (tool.type === 'measure') {
     text = draft ? 'Click where to measure to' : 'Click where to measure from';
   } else if (tool.type === 'label') {

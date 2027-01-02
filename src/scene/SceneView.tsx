@@ -6,6 +6,7 @@ import { NeutralToneMapping, type Object3D, type PerspectiveCamera } from 'three
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { footprint } from '../catalog/placing';
 import { bounds } from '../model/geometry';
+import { areaOutline } from '../model/garden';
 import { floorElevation, stairwells } from '../model/home';
 import { roofOf } from '../model/roof';
 import { DEFAULT_SITE, formatHour } from '../model/sun';
@@ -18,6 +19,7 @@ import { MiniMap } from '../ui/MiniMap';
 import { MouseLook } from '../ui/MouseLook';
 import { WalkPad } from '../ui/WalkPad';
 import { daylight, type Daylight } from './daylight';
+import { Garden, GROUND } from './Garden';
 import { Items, PlacementSurface } from './Items';
 import { Lamps, Lighting } from './Lighting';
 import { Roof } from './Roof';
@@ -50,6 +52,7 @@ function Floors({ whole, light }: { whole: boolean; light: Daylight }) {
         userData={{ inert: i !== current }}
       >
         {i > 0 && <SlabEdges design={floor} />}
+        {i === 0 && <Garden design={floor} />}
         <Rooms
           design={floor}
           floorHoles={stairwells(home.floors[i - 1], floor, footprint)}
@@ -67,15 +70,21 @@ function Floors({ whole, light }: { whole: boolean; light: Daylight }) {
 }
 
 /** The middle of the home and the distance to its furthest corner. */
-function useExtent(design: Design) {
+function useExtent(design: Design, areas?: Design['areas']) {
   return useMemo(() => {
-    const box = bounds(Object.values(design.points)) ?? { minX: 0, minY: 0, maxX: 8, maxY: 6 };
+    const around = Object.values(areas ?? {}).flatMap(areaOutline);
+    const box = bounds([...Object.values(design.points), ...around]) ?? {
+      minX: 0,
+      minY: 0,
+      maxX: 8,
+      maxY: 6,
+    };
     return {
       x: (box.minX + box.maxX) / 2,
       y: (box.minY + box.maxY) / 2,
       radius: Math.max(3, Math.hypot(box.maxX - box.minX, box.maxY - box.minY) / 2),
     };
-  }, [design.points]);
+  }, [design.points, areas]);
 }
 
 export function SceneView() {
@@ -93,7 +102,9 @@ export function SceneView() {
   const site = useDesign((s) => s.home.site ?? DEFAULT_SITE);
   const light = useMemo(() => daylight(hour, month, site), [hour, month, site]);
   const [frame, setFrame] = useState(0);
-  const extent = useExtent(design);
+  // From outside, the garden is part of the picture.
+  const areas = useDesign((s) => s.home.floors[0]!.areas);
+  const extent = useExtent(design, exterior ? areas : undefined);
   const homeId = useDesign((s) => s.home.id);
   const elevation = useDesign((s) => floorElevation(s.home, s.home.floors.indexOf(s.design)));
   const roofline = useDesign((s) => floorElevation(s.home, s.home.floors.length));
@@ -128,9 +139,19 @@ export function SceneView() {
         <color attach="background" args={[light.sky]} />
         <fog attach="fog" args={[light.sky, extent.radius * 8, extent.radius * 20]} />
         <Lighting extent={extent} elevation={elevation} light={light} indoors={walking} />
-        <mesh rotation-x={-Math.PI / 2} position={[extent.x, -0.02, extent.y]} receiveShadow>
+        <mesh
+          rotation-x={-Math.PI / 2}
+          position={[extent.x, -0.02, extent.y]}
+          receiveShadow
+          renderOrder={GROUND}
+        >
           <circleGeometry args={[extent.radius * 20, 48]} />
-          <meshStandardMaterial color="#bcc5c4" roughness={1} envMapIntensity={0.5} />
+          <meshStandardMaterial
+            color="#bcc5c4"
+            depthWrite={false}
+            roughness={1}
+            envMapIntensity={0.5}
+          />
         </mesh>
         <group name="home">
           <Floors whole={walking || exterior} light={light} />

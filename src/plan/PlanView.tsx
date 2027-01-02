@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { isElectrical } from '../catalog/electrical';
 import { footprint } from '../catalog/placing';
 import { finishColor, lighten } from '../catalog/materials';
+import { areaKind } from '../catalog/garden';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
 import { joints, mostBend, runOf, wholeWalls, type Run } from '../model/curve';
 import {
@@ -28,15 +29,24 @@ import {
   patch,
   updateOpening,
 } from '../model/operations';
+import {
+  addCorner,
+  areaOutline,
+  areaSizes,
+  gardenCorners,
+  moveArea,
+  moveCorner,
+} from '../model/garden';
 import { moveRoom, snapRoomShift } from '../model/moveRoom';
 import { GRID, snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import { moveTrace } from '../model/trace';
-import type { Design, Item, Point } from '../model/types';
+import type { Area, Design, Item, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
 import {
   addNote,
   dragItem,
+  finishArea,
   grabItem,
   toggleItem,
   placeGhost,
@@ -46,6 +56,7 @@ import {
 import { useDesign } from '../store/design';
 import { selectedItems, useEditor, type Selection } from '../store/editor';
 import { Dimension, ends } from './Dimension';
+import { PlanGarden } from './PlanGarden';
 import { PlanIssues } from './PlanIssues';
 import { PlanItem } from './PlanItem';
 import { PlanLow } from './PlanLow';
@@ -74,6 +85,7 @@ type Gesture =
   | { type: 'drag'; target: Target; from: Point }
   | { type: 'turn'; id: string }
   | { type: 'bend'; id: string; from: Point }
+  | { type: 'corner'; id: string; index: number; from: Point; added: boolean }
   | { type: 'draw' }
   | { type: 'frame'; from: Point }
   | { type: 'trace'; from: Point };
@@ -96,6 +108,7 @@ export function PlanView() {
     tool,
     selection,
     draft,
+    corners,
     units,
     lengths,
     setLengths,
@@ -105,6 +118,7 @@ export function PlanView() {
     select,
     selectItems,
     setDraft,
+    setCorners,
     setGhost,
     setGhostItem,
   } = useEditor();
@@ -113,6 +127,8 @@ export function PlanView() {
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [typed, setTyped] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
+  /** The pointer has not been let go since the first corner. */
+  const [drawingFirst, setDrawingFirst] = useState(false);
   const [frame, setFrame] = useState<[Point, Point] | null>(null);
   const active = useRef<ActiveGesture | null>(null);
   const touches = useRef(new Map<number, Point>());
@@ -121,7 +137,7 @@ export function PlanView() {
     kind === 'item'
       ? selectedItems(selection).includes(id)
       : selection !== null && selection.kind === kind && 'id' in selection && selection.id === id;
-  const drawing = tool.type === 'wall' || tool.type === 'room' || tool.type === 'measure';
+  const drawing = ['wall', 'room', 'measure', 'area'].includes(tool.type);
   const tolerance = SNAP_PIXELS / viewport.scale;
 
   // Show the whole home when a design is opened.
@@ -130,19 +146,35 @@ export function PlanView() {
     if (ready) fit(Object.values(useDesign.getState().design.points));
   }, [ready, homeId, fit]);
 
+  const fits = useEditor((s) => s.fits);
+  const fitPlan = useEditor((s) => s.fitPlan);
+  const fitted = useRef(fits);
+  useEffect(() => {
+    if (fitted.current === fits) return;
+    fitted.current = fits;
+    const { points, areas } = useDesign.getState().design;
+    fit([...Object.values(points), ...Object.values(areas).flatMap(areaOutline)]);
+  }, [fits, fit]);
+
   useEffect(() => setTyped(''), [draft, tool]);
   useEffect(() => setCursor(null), [tool]);
 
   const snapTo = (p: Point) => {
+    if (tool.type === 'area') {
+      const points = Object.fromEntries([...gardenCorners(design), ...corners].entries());
+      // The first stroke may become a rectangle, so it goes in any direction.
+      const from = corners.length > 1 || areaKind(tool.kind).width !== undefined ? draft : null;
+      return snapPoint({ points, walls: {} }, p, { tolerance, from });
+    }
     if (tool.type !== 'measure') {
       return snapPoint(design, p, { tolerance, from: tool.type === 'wall' ? draft : null });
     }
     // Measures run between surfaces, not between the middles of walls.
-    const corners = [
+    const surfaces = [
       ...Object.values(topology(design).outlines).flatMap((o) => Object.values(o) as Point[]),
       ...Object.values(design.items).flatMap(footprint),
     ];
-    const points = Object.fromEntries(corners.entries());
+    const points = Object.fromEntries(surfaces.entries());
     return snapPoint({ points, walls: {} }, p, { tolerance, from: draft });
   };
 
@@ -155,6 +187,11 @@ export function PlanView() {
   /** Adds a corner to what is being drawn. */
   const place = (snap: Snap) => {
     const { apply } = useDesign.getState();
+    if (tool.type === 'area') {
+      const near = (q?: Point) => q !== undefined && distance(q, snap.point) < 0.05;
+      if (near(corners[0]) || near(corners.at(-1))) return finishArea();
+      return setCorners([...corners, snap.point]);
+    }
     if (!draft) return setDraft(snap.point);
     if (tool.type === 'measure') {
       if (distance(draft, snap.point) < 0.01) return;
@@ -196,6 +233,17 @@ export function PlanView() {
     return () => window.removeEventListener('keydown', onKey, true);
   });
 
+  useEffect(() => {
+    if (tool.type !== 'area') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      finishArea();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tool]);
+
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     (document.activeElement as HTMLElement | null)?.blur();
     if (e.pointerType === 'touch') {
@@ -218,6 +266,7 @@ export function PlanView() {
       gesture = { type: 'draw' };
       const snap = snapTo(from);
       setCursor(snap);
+      setDrawingFirst(corners.length === 0);
       place(snap);
     } else if (tool.type === 'label') {
       return addNote({ id: newId(), kind: 'label', ...from, text: 'Text', size: 0.25 });
@@ -240,15 +289,23 @@ export function PlanView() {
       const handle = touched.closest<SVGElement>('[data-turn]');
       const bend = touched.closest<SVGElement>('[data-bend]');
       const hit = touched.closest<SVGElement>('[data-kind]');
+      const corner = touched.closest<SVGElement>('[data-corner]');
+      const between = touched.closest<SVGElement>('[data-between]');
       const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Target);
       if (target?.kind === 'item' && e.shiftKey) return toggleItem(target.id);
-      if (bend) gesture = { type: 'bend', id: bend.dataset.bend!, from };
+      const edited = selection?.kind === 'area' ? selection.id : '';
+      if (corner || between) {
+        const index = Number(corner?.dataset.corner ?? between!.dataset.between);
+        gesture = { type: 'corner', id: edited, index, from, added: !corner };
+      } else if (bend) gesture = { type: 'bend', id: bend.dataset.bend!, from };
       else if (handle) gesture = { type: 'turn', id: handle.dataset.turn! };
-      else if (e.shiftKey && (!target || target.kind === 'room')) gesture = { type: 'frame', from };
+      else if (e.shiftKey && (!target || target.kind === 'room' || target.kind === 'area'))
+        gesture = { type: 'frame', from };
       else
         gesture =
           // Only a room that is already selected moves, as rooms cover most of the plan.
-          target && (target.kind !== 'room' || isSelected('room', target.id))
+          target &&
+          ((target.kind !== 'room' && target.kind !== 'area') || isSelected(target.kind, target.id))
             ? { type: 'drag', target, from }
             : { type: 'pan', select: true };
       if (gesture.type === 'drag' && target?.kind === 'item') grabItem(target.id);
@@ -305,6 +362,15 @@ export function PlanView() {
         const moved = dot(sub(p, from), leftOf(unit(sub(run.b, run.a))));
         return bendWall(d, id, snapBend(run, run.bend + moved, tolerance));
       });
+    } else if (a.gesture.type === 'corner') {
+      const { id, index, added } = a.gesture;
+      const points = Object.fromEntries(gardenCorners(design, id).entries());
+      const to = snapPoint({ points, walls: {} }, p, { tolerance }).point;
+      useDesign
+        .getState()
+        .preview((d) =>
+          added ? addCorner(d, id, index, to) : moveCorner(d, id, index, to, tolerance),
+        );
     } else if (a.gesture.type === 'frame') {
       setFrame([a.gesture.from, p]);
     } else if (a.gesture.type === 'trace') {
@@ -329,6 +395,10 @@ export function PlanView() {
       preview((d) => dragItem(d, id, sub(p, from), tolerance));
     } else if (target.kind === 'room') {
       preview((d) => moveRoom(d, id, snapRoomShift(d, id, sub(p, from), tolerance)));
+    } else if (target.kind === 'area') {
+      const onGrid = (v: number) => Math.round(v / GRID) * GRID;
+      const delta = sub(p, from);
+      preview((d) => moveArea(d, id, { x: onGrid(delta.x), y: onGrid(delta.y) }));
     } else if (target.kind === 'note') {
       preview((d) => moveNote(d, id, sub(p, from)));
     } else if (target.kind === 'opening') {
@@ -345,6 +415,7 @@ export function PlanView() {
     if (!a || a.pointer !== e.pointerId) return;
     active.current = null;
     setFrame(null);
+    setDrawingFirst(false);
     if (e.type === 'pointercancel') return useDesign.getState().cancel();
 
     if (a.gesture.type === 'frame' && a.moved) {
@@ -359,15 +430,23 @@ export function PlanView() {
       // A click on one of a group picks just that one.
       select(a.gesture.target);
     }
-    if (['drag', 'turn', 'bend', 'trace'].includes(a.gesture.type)) useDesign.getState().commit();
+    if (['drag', 'turn', 'bend', 'corner', 'trace'].includes(a.gesture.type))
+      useDesign.getState().commit();
     else if (a.gesture.type === 'draw' && a.moved) {
       // Press, drag and release draws in one go.
-      if (useEditor.getState().draft) place(snapTo(toPlan(e.clientX, e.clientY)));
+      const end = snapTo(toPlan(e.clientX, e.clientY));
+      const [from] = useEditor.getState().corners;
+      const shape = tool.type === 'area' && areaKind(tool.kind).width === undefined;
+      if (shape && from && corners.length === 1) {
+        const to = end.point;
+        if (Math.min(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < 0.2) return;
+        finishArea([from, { x: to.x, y: from.y }, to, { x: from.x, y: to.y }]);
+      } else if (useEditor.getState().draft) place(end);
     } else if (a.gesture.type === 'pan' && a.gesture.select && !a.moved) {
       const hit = document
         .elementFromPoint(e.clientX, e.clientY)
-        ?.closest<SVGElement>('[data-kind="room"]');
-      select(hit ? { kind: 'room', id: hit.dataset.id! } : null);
+        ?.closest<SVGElement>('[data-kind="room"], [data-kind="area"]');
+      select(hit ? ({ kind: hit.dataset.kind, id: hit.dataset.id } as Target) : null);
     }
   };
 
@@ -385,6 +464,8 @@ export function PlanView() {
     selection?.kind === 'wall' && tool.type === 'select' ? runOf(design, selection.id) : undefined;
   const selectedItem =
     selection?.kind === 'item' && tool.type === 'select' ? design.items[selection.id] : undefined;
+  const selectedArea =
+    selection?.kind === 'area' && tool.type === 'select' ? design.areas[selection.id] : undefined;
   const labelled = wholeWalls(design).filter(
     ({ walls: [w, ...rest] }) =>
       lengths ||
@@ -430,6 +511,10 @@ export function PlanView() {
               pointerEvents="none"
             />
           )}
+          <PlanGarden
+            design={design}
+            selected={selection?.kind === 'area' ? selection.id : undefined}
+          />
           {rooms.map(({ room, outer, holes }) => (
             <path
               key={room.id}
@@ -506,6 +591,9 @@ export function PlanView() {
             </text>
           );
         })}
+
+        <AreaLabels design={design} zoom={zoom} toScreen={toScreen} />
+        {selectedArea && <AreaHandles area={selectedArea} zoom={zoom} toScreen={toScreen} />}
 
         {Object.values(design.notes).map((note) => (
           <PlanNote
@@ -597,6 +685,15 @@ export function PlanView() {
                 />
               </>
             )}
+            {tool.type === 'area' && (
+              <DraftArea
+                corners={corners.map(toScreen)}
+                to={toScreen(cursor.point)}
+                path={areaKind(tool.kind).width !== undefined}
+                dragging={drawingFirst}
+                length={formatLength(distance(draft ?? cursor.point, cursor.point), units)}
+              />
+            )}
             {draft && tool.type === 'room' && (
               <DraftRoom
                 from={toScreen(draft)}
@@ -631,7 +728,7 @@ export function PlanView() {
           type="button"
           aria-label="Fit plan to view"
           title="Fit plan to view"
-          onClick={() => fit(Object.values(design.points))}
+          onClick={fitPlan}
         >
           <Maximize size={16} />
         </button>
@@ -774,6 +871,101 @@ function BendHandle({ id, at, away }: { id: string; at: Point; away: Point }) {
       <circle className="reach" cx={to.x} cy={to.y} r={18} />
       <title>Drag to curve the wall</title>
     </g>
+  );
+}
+
+interface Screen {
+  zoom: number;
+  toScreen: (p: Point) => Point;
+}
+
+/** Names of areas that are large enough for one. */
+function AreaLabels({ design, zoom, toScreen }: Screen & { design: Design }) {
+  const units = useEditor((s) => s.units);
+  const areas = Object.values(design.areas);
+  if (zoom < 18 || areas.length === 0) return null;
+  const sizes = areaSizes(design);
+  const rooms = roomShapes(design).map(({ outer }) => outer);
+  return areas.map((area, i) => {
+    if (area.width !== undefined || sizes[area.id]! < 4) return null;
+    const others = areas.slice(i + 1).map(areaOutline);
+    const p = toScreen(labelPoint(areaOutline(area), [...rooms, ...others]));
+    return (
+      <text key={area.id} className="plan-label" x={p.x} y={p.y}>
+        <tspan x={p.x} className="plan-label-name">
+          {area.name}
+        </tspan>
+        <tspan x={p.x} dy="1.35em">
+          {formatArea(sizes[area.id]!, units)}
+        </tspan>
+      </text>
+    );
+  });
+}
+
+/** Dots to reshape an area with, and how long its sides are. */
+function AreaHandles({ area, zoom, toScreen }: Screen & { area: Area }) {
+  const units = useEditor((s) => s.units);
+  const { points, width } = area;
+  const sides = points.slice(0, width === undefined ? undefined : -1).map((a, i) => ({
+    a,
+    b: points[(i + 1) % points.length]!,
+  }));
+  return (
+    <>
+      {sides.map(({ a, b }, i) => {
+        const middle = toScreen(lerp(a, b, 0.5));
+        const length = distance(a, b);
+        if (length * zoom < 36) return null;
+        return (
+          <g key={i}>
+            <Dimension
+              from={toScreen(a)}
+              to={toScreen(b)}
+              offset={14}
+              text={formatLength(length, units)}
+            />
+            <circle
+              className="plan-corner between"
+              data-between={i}
+              cx={middle.x}
+              cy={middle.y}
+              r={4}
+            />
+          </g>
+        );
+      })}
+      {points.map((point, i) => {
+        const p = toScreen(point);
+        return <circle key={i} className="plan-corner" data-corner={i} cx={p.x} cy={p.y} r={6} />;
+      })}
+    </>
+  );
+}
+
+function DraftArea(props: {
+  corners: Point[];
+  to: Point;
+  path: boolean;
+  /** The first corner is held, which makes a rectangle. */
+  dragging: boolean;
+  length: string;
+}) {
+  const { corners, to, path: open, dragging, length } = props;
+  const [first] = corners;
+  if (!first) return null;
+  if (dragging && !open) return <rect {...rectangle(first, to)} />;
+  return (
+    <>
+      <polyline
+        className={open ? 'open' : ''}
+        points={[...corners, to].map((p) => `${p.x},${p.y}`).join(' ')}
+      />
+      <Dimension from={corners.at(-1)!} to={to} offset={16} text={length} />
+      {corners.map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r={4} />
+      ))}
+    </>
   );
 }
 

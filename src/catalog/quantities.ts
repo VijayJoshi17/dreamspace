@@ -1,9 +1,11 @@
 import { areaUnder, atticOf, profile, roomUnder } from '../model/attic';
 import { distance, labelPoint } from '../model/geometry';
+import { areaSizes, borders } from '../model/garden';
 import { edit } from '../model/operations';
 import { roofArea, roofOf } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
 import type { Finish, Home, Item, Point, Product } from '../model/types';
+import { EDGES, gardenItems } from './garden';
 import { itemType } from './furniture';
 import { finishColor, materialOf } from './materials';
 import { openingPreset } from './openings';
@@ -16,6 +18,7 @@ export const GROUPS = [
   'Floors',
   'Walls and ceilings',
   'Roof',
+  'Garden',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -27,7 +30,7 @@ export interface Line {
   /** Set for surfaces, where the colour matters. */
   color?: string;
   quantity: number;
-  unit: 'piece' | 'm²';
+  unit: 'piece' | 'm²' | 'm';
   /** The pieces of furniture on this line. */
   items?: string[];
   /** Set when these are a certain product rather than any of their kind. */
@@ -50,7 +53,8 @@ const WASTE = 0.1;
 
 /** How much of a surface to buy: litres of paint, or square metres with some to spare. */
 export function toBuy(line: Line): { amount: number; unit: 'l' | 'm²' } | null {
-  if (line.unit !== 'm²') return null;
+  // Nobody buys the water of a pond.
+  if (line.unit !== 'm²' || line.priceKey.endsWith('/water')) return null;
   return line.priceKey.endsWith('/paint')
     ? { amount: Math.ceil((line.quantity * COATS) / COVERAGE), unit: 'l' }
     : { amount: Math.ceil(line.quantity * (1 + WASTE)), unit: 'm²' };
@@ -135,6 +139,20 @@ export function quantities(home: Home): Line[] {
       const priceKey = `Doors and windows/${o.style} ${size}`;
       count(priceKey, { priceKey, group: 'Doors and windows', name, unit: 'piece' }, 1);
     }
+
+    const sizes = areaSizes(floor);
+    for (const area of Object.values(floor.areas)) {
+      surface('Garden', area.finish, sizes[area.id]!);
+    }
+    for (const { area, from, to } of borders(floor)) {
+      const edge = floor.areas[area]!.edge!;
+      const name = `${EDGES[edge.type].name}, ${Math.round(edge.height * 100)} cm`;
+      const priceKey = `Garden/${name}`;
+      count(priceKey, { priceKey, group: 'Garden', name, unit: 'm' }, distance(from, to));
+    }
+    const flowers = gardenItems(floor).filter(({ item }) => item.type === 'perennials').length;
+    const priceKey = 'Garden/perennials';
+    count(priceKey, { priceKey, group: 'Garden', name: 'Perennials', unit: 'piece' }, flowers);
 
     const attic = atticOf(floor);
     const { outlines } = topology(floor);

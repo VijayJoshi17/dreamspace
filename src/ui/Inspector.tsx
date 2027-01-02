@@ -34,6 +34,7 @@ import { deleteSelection, duplicateSelection, isSelectable, turnItem } from '../
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { stepInside, useWalk } from '../store/walk';
+import { AreaInspector } from './AreaInspector';
 import { FinishPicker } from './FinishPicker';
 import { Ideas } from './Ideas';
 import { LengthField } from './NumberField';
@@ -81,12 +82,14 @@ export function Inspector() {
       return <NoteInspector key={selection.id} id={selection.id} />;
     case 'items':
       return <GroupInspector count={selection.ids.length} />;
+    case 'area':
+      return <AreaInspector id={selection.id} />;
     case 'item':
       return <ItemInspector id={selection.id} />;
   }
 }
 
-function Panel({
+export function Panel({
   title,
   removable,
   onClose,
@@ -584,7 +587,7 @@ function ArrangeButtons() {
 }
 
 /** Shows one of several pickers at a time. */
-function Tabs({ label, tabs }: { label: string; tabs: Record<string, ReactNode> }) {
+export function Tabs({ label, tabs }: { label: string; tabs: Record<string, ReactNode> }) {
   const names = Object.keys(tabs);
   const [chosen, choose] = useState(names[0]!);
   return (
