@@ -482,6 +482,41 @@ export const OUTDOOR: ItemType[] = [
     slots: { wood: slot('Wood', 'paint', '#f2efe9') },
   },
   {
+    id: 'garden-wall',
+    name: 'Garden wall',
+    category: 'Outdoor',
+    keywords: 'brick boundary fence',
+    size: [2, 0.25, 0.9],
+    build: (w, d, h) => [
+      box('wall', [0, 0, 0], [w, h - 0.05, d * 0.84]),
+      box('top', [0, h - 0.05, 0], [w, 0.05, d]),
+    ],
+    slots: { wall: slot('Wall', 'brick'), top: slot('Top', 'concrete') },
+  },
+  {
+    id: 'perennials',
+    name: 'Perennials',
+    category: 'Outdoor',
+    keywords: 'garden flowers bed plants border',
+    size: [0.5, 0.5, 0.55],
+    build: (w, d, h) => [
+      ball('leaves', [0, h * 0.34, 0], [w, h * 0.68, d]),
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const [a, r] = [i * 2.4, i ? 0.17 + 0.12 * (i % 3) : 0];
+        const s = Math.min(w, d) * 0.2;
+        return ball(
+          'blossoms',
+          [Math.cos(a) * r * w, h * (0.92 - r * 0.8), Math.sin(a) * r * d],
+          [s, h * 0.15, s],
+        );
+      }),
+    ],
+    slots: {
+      leaves: slot('Leaves', 'wool', '#6a8f58'),
+      blossoms: slot('Blossoms', 'paint', '#b487c4'),
+    },
+  },
+  {
     id: 'hot-tub',
     name: 'Hot tub',
     category: 'Outdoor',

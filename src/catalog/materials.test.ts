@@ -10,9 +10,9 @@ import { topology } from '../model/topology';
 import { finishColor, materialOf, MATERIALS } from './materials';
 import { PATTERNS, type Pattern } from './textures';
 
-const TILED = ['pantiles', 'shingles'];
+const TILED = ['cobbles', 'decking', 'pantiles', 'shingles'];
 /** These change colour from one cell to the next, including at the seam. */
-const CELLS = [...TILED, 'planks', 'checked', 'weave'];
+const CELLS = ['cobbles', ...TILED, 'planks', 'checked', 'weave'];
 
 describe.each(Object.entries(PATTERNS) as [string, { pattern: Pattern }][])(
   '%s',

@@ -10,6 +10,7 @@ import {
   Ruler,
   Square,
   Sun,
+  Trees,
   Type,
 } from 'lucide-react';
 import { useEditor, type Tool } from '../store/editor';
@@ -26,6 +27,7 @@ const PANELS = [
   { name: 'furniture', label: 'Furnish', icon: Armchair },
   { name: 'doors', label: 'Doors', icon: DoorOpen },
   { name: 'windows', label: 'Windows', icon: Grid2x2 },
+  { name: 'garden', label: 'Garden', icon: Trees },
   { name: 'power', label: 'Electrical', icon: Plug },
   { name: 'sun', label: 'Sun', icon: Sun },
   { name: 'trace', label: 'Trace', icon: ImageIcon },

@@ -52,6 +52,13 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - Put dormers in the slope, pointed or wide, for headroom and a window
 - See how much of the floor is at least 2 m high, and what does not fit under the slope
 
+**Lay out the garden**
+
+- Draw lawns, terraces, decks, paths, drives, flower beds and ponds, with straight or soft edges
+- Put a fence, hedge or wall around them, which opens by itself where a path goes through
+- Get a whole garden in one click: a lawn with a hedge, a terrace at the garden door and a path to the front door
+- See it from inside through the windows, walk out into it, and get the square metres and metres of fence in the list
+
 **Follow the sun**
 
 - Set north, a city and the month, and see when direct sun comes into every room

@@ -23,10 +23,11 @@ export function emptyDesign(name = 'Ground floor'): Design {
     rooms: {},
     items: {},
     notes: {},
+    areas: {},
   };
 }
 
-const TABLES = ['points', 'walls', 'openings', 'rooms', 'items', 'notes'] as const;
+const TABLES = ['points', 'walls', 'openings', 'rooms', 'items', 'notes', 'areas'] as const;
 
 /**
  * Runs `change` on a copy whose tables may be written to. Entries themselves
@@ -512,7 +513,7 @@ export const normalise = (design: Design): Design => edit(design, tidy);
 /* ------------------------------------------------------------ simple edits */
 
 /** Replaces part of an entry, leaving the design untouched if it is gone. */
-export function patch<T extends 'rooms' | 'items'>(
+export function patch<T extends 'rooms' | 'items' | 'areas'>(
   design: Design,
   table: T,
   id: string,
@@ -588,7 +589,11 @@ export function addOpening(design: Design, opening: Opening): Design {
   });
 }
 
-export function remove(design: Design, table: 'openings' | 'items' | 'notes', id: string): Design {
+export function remove(
+  design: Design,
+  table: 'openings' | 'items' | 'notes' | 'areas',
+  id: string,
+): Design {
   return edit(design, (draft) => {
     const wall = table === 'openings' ? design.openings[id]?.wall : undefined;
     delete draft[table][id];

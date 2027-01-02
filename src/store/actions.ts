@@ -1,3 +1,4 @@
+import { areaKind, createArea, makeGarden } from '../catalog/garden';
 import { itemType } from '../catalog/furniture';
 import { createItem, duplicateItems, placeItem, shiftItems, turnItems } from '../catalog/placing';
 import {
@@ -11,6 +12,7 @@ import {
 } from '../model/operations';
 import { wholeWalls } from '../model/curve';
 import { contains, labelPoint } from '../model/geometry';
+import { leastPoints, setArea } from '../model/garden';
 import { GRID } from '../model/snap';
 import { floorArea, roomShapes } from '../model/topology';
 import type { Design, Item, Note, Point } from '../model/types';
@@ -25,6 +27,7 @@ const TABLE = {
   opening: 'openings',
   item: 'items',
   note: 'notes',
+  area: 'areas',
 } as const;
 
 /** Whether the selected thing still exists, for example after an undo. */
@@ -100,7 +103,7 @@ export function addInRoom(type: string) {
 export function selectNext(step: 1 | -1) {
   const { design } = useDesign.getState();
   const { selection, setTool, select } = useEditor.getState();
-  const all = (['room', 'item', 'opening', 'wall', 'note'] as const).flatMap((kind) =>
+  const all = (['room', 'item', 'opening', 'wall', 'note', 'area'] as const).flatMap((kind) =>
     (kind === 'wall'
       ? wholeWalls(design).map(({ walls }) => walls[0]!.id)
       : Object.keys(design[TABLE[kind]])
@@ -176,6 +179,38 @@ export function dragItem(base: Design, id: string, delta: Point, tolerance: numb
   if (ids.length < 2 || !ids.includes(id)) return moveItem(base, id, delta, tolerance);
   const onGrid = (v: number) => Math.round(v / GRID) * GRID;
   return shiftItems(base, ids, { x: onGrid(delta.x), y: onGrid(delta.y) });
+}
+
+/** Starts drawing a part of the garden, on the floor and in the view where that works. */
+export function startArea(kind: string) {
+  const { home, design, goToFloor } = useDesign.getState();
+  if (design !== home.floors[0]) goToFloor(home.floors[0]!.id);
+  const { view, setView, setTool } = useEditor.getState();
+  leaveHome();
+  if (view === '3d') {
+    setView(globalThis.matchMedia?.('(max-width: 760px)').matches ? 'plan' : 'split');
+  }
+  setTool({ type: 'area', kind });
+}
+
+/** Adds the area that was drawn and selects it, if there are enough corners. */
+export function finishArea(points = useEditor.getState().corners) {
+  const { tool, setTool, select } = useEditor.getState();
+  if (tool.type !== 'area') return;
+  const kind = areaKind(tool.kind);
+  if (points.length < leastPoints(kind)) return;
+  const area = createArea(kind, points);
+  useDesign.getState().apply((d) => setArea(d, area));
+  setTool({ type: 'select' });
+  select({ kind: 'area', id: area.id });
+}
+
+/** Lays out a whole garden around the lowest floor. */
+export function addGarden() {
+  const { home, goToFloor, apply } = useDesign.getState();
+  goToFloor(home.floors[0]!.id);
+  apply(makeGarden);
+  useEditor.getState().fitPlan();
 }
 
 /** Adds a dimension or a text and selects it. */

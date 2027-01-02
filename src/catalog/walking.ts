@@ -3,6 +3,7 @@ import { floorElevation, floorHeight, SLAB, stairwells } from '../model/home';
 import { wallLength } from '../model/operations';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Home, Opening, Point } from '../model/types';
+import { gardenItems } from './garden';
 import { itemType } from './furniture';
 import { openingPreset } from './openings';
 import { footprint } from './placing';
@@ -41,7 +42,8 @@ function blocksOf(design: Design): Block[] {
   const known = cache.get(design);
   if (known) return known;
   const blocks = wallBlocks(design);
-  for (const item of Object.values(design.items)) {
+  const around = gardenItems(design).filter(({ item }) => item.type !== 'perennials');
+  for (const item of [...Object.values(design.items), ...around.map((g) => g.item)]) {
     if (item.type === 'stairs' || itemType(item.type)?.passable) continue;
     if (item.elevation > 1.8 || item.elevation + item.height < 0.2) continue;
     blocks.push({ ...item, angle: item.rotation });

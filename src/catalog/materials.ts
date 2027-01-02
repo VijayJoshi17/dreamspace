@@ -2,7 +2,7 @@ import type { Finish } from '../model/types';
 import { PATTERNS, type PatternName } from './textures';
 
 /** Where a material is offered. Any of them works anywhere. */
-export type Use = 'wall' | 'floor' | 'object' | 'roof';
+export type Use = 'wall' | 'floor' | 'object' | 'roof' | 'ground';
 
 export interface Material {
   id: string;
@@ -200,7 +200,7 @@ export const MATERIALS: Material[] = [
   {
     id: 'brick',
     name: 'Brick',
-    uses: ['wall', 'floor'],
+    uses: ['wall', 'floor', 'ground'],
     color: '#c98268',
     roughness: 0.95,
     pattern: 'bricks',
@@ -254,6 +254,69 @@ export const MATERIALS: Material[] = [
     relief: 6,
   },
 
+  {
+    id: 'grass',
+    name: 'Grass',
+    uses: ['ground'],
+    color: '#8fb35c',
+    roughness: 1,
+    pattern: 'grass',
+    relief: 2,
+  },
+  {
+    id: 'paving',
+    name: 'Paving slabs',
+    uses: ['ground', 'floor'],
+    color: '#cfcac0',
+    roughness: 0.9,
+    pattern: 'paving',
+    relief: 1,
+  },
+  {
+    id: 'cobbles',
+    name: 'Cobbles',
+    uses: ['ground'],
+    color: '#a9a49b',
+    roughness: 0.9,
+    pattern: 'cobbles',
+    relief: 3,
+  },
+  {
+    id: 'gravel',
+    name: 'Gravel',
+    uses: ['ground'],
+    color: '#d8cbb2',
+    roughness: 1,
+    pattern: 'gravel',
+    relief: 3,
+  },
+  {
+    id: 'decking',
+    name: 'Decking',
+    uses: ['ground', 'floor'],
+    color: '#b88d63',
+    roughness: 0.75,
+    pattern: 'decking',
+    relief: 1.5,
+  },
+  {
+    id: 'soil',
+    name: 'Soil',
+    uses: ['ground'],
+    color: '#6b4f3a',
+    roughness: 1,
+    pattern: 'soil',
+    relief: 3,
+  },
+  {
+    id: 'water',
+    name: 'Water',
+    uses: ['ground'],
+    color: '#4f8f9c',
+    roughness: 0.08,
+    pattern: 'ripples',
+    relief: 0.6,
+  },
   {
     id: 'carpet',
     name: 'Carpet',

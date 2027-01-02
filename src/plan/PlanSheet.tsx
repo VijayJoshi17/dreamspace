@@ -5,9 +5,11 @@ import { finishColor, lighten } from '../catalog/materials';
 import { footprint } from '../catalog/placing';
 import { add, bounds, distance, labelPoint, leftOf, scale, sub, unit } from '../model/geometry';
 import { wholeWalls } from '../model/curve';
+import { areaOutline } from '../model/garden';
 import { floorArea, roomShapes, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, type Units } from '../model/units';
+import { PlanGarden } from './PlanGarden';
 import { PlanItem } from './PlanItem';
 import { PlanLow } from './PlanLow';
 import { PlanCircuits } from './PlanSymbol';
@@ -23,6 +25,7 @@ const STYLE = `
 text { font-family: 'Instrument Sans Variable', 'Instrument Sans', Helvetica, Arial, sans-serif; fill: ${INK}; text-anchor: middle; dominant-baseline: central }
 .plan-item { stroke: ${MUTED}; stroke-width: .012 }
 .plan-item .footprint { fill: none; stroke: none }
+.plan-area { stroke: ${MUTED}; stroke-width: .012 }
 .plan-opening { fill: none; stroke: ${INK}; stroke-width: .015 }
 .plan-opening rect { fill: #fff }
 .plan-opening .leaf { stroke-width: .035 }
@@ -35,10 +38,19 @@ text { font-family: 'Instrument Sans Variable', 'Instrument Sans', Helvetica, Ar
 const path = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L')}Z`;
 
 /** The part of the plan that a drawing covers, in metres. */
-export function sheetBounds(design: Design) {
+export function sheetBounds(design: Design, garden = false) {
+  const home = bounds(Object.values(design.points));
+  const areas = Object.values(design.areas);
+  // A garden would leave little room for the home, so it gets a sheet of its own.
+  const near = (p: Point) =>
+    garden ||
+    !home ||
+    areas.length === 0 ||
+    (p.x > home.minX - 1 && p.x < home.maxX + 1 && p.y > home.minY - 1 && p.y < home.maxY + 1);
   const box = bounds([
     ...Object.values(design.points),
-    ...Object.values(design.items).flatMap(footprint),
+    ...Object.values(design.items).filter(near).flatMap(footprint),
+    ...(garden || !home ? areas.flatMap(areaOutline) : []),
     ...Object.values(design.notes).flatMap((n) => (n.kind === 'label' ? [n] : [n.a, n.b])),
   ]);
   if (!box) return null;
@@ -58,11 +70,20 @@ interface Props {
   height: string;
   /** Shows sockets, switches and lights, with everything else in the background. */
   electrical?: boolean;
+  /** Shows all of the garden rather than only what is beside the home. */
+  garden?: boolean;
 }
 
 /** A complete drawing of one floor that does not depend on the app. */
-export function PlanSheet({ design, units, width, height, electrical = false }: Props) {
-  const box = sheetBounds(design);
+export function PlanSheet({
+  design,
+  units,
+  width,
+  height,
+  electrical = false,
+  garden = false,
+}: Props) {
+  const box = sheetBounds(design, garden);
   if (!box) return null;
   const items = Object.values(design.items)
     .filter((i) => itemType(i.type) && !isElectrical(i))
@@ -76,6 +97,7 @@ export function PlanSheet({ design, units, width, height, electrical = false }: 
     >
       <style>{STYLE}</style>
       <rect {...box} fill="#fff" />
+      <PlanGarden design={design} />
       {roomShapes(design).map(({ room, outer, holes }) => (
         <path
           key={room.id}

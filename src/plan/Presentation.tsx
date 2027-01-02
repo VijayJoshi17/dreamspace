@@ -176,7 +176,7 @@ function Shopping({ home, prices: wanted }: { home: Home; prices: boolean }) {
                           ? 'Already there'
                           : buy
                             ? `${buy.amount} ${buy.unit}`
-                            : l.quantity}
+                            : Math.round(l.quantity * 10) / 10}
                       </td>
                       {withPrices && (
                         <>

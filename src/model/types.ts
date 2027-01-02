@@ -96,6 +96,29 @@ export const noteSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+/** A piece of the ground outside: a lawn, a terrace, a path. */
+export const areaSchema = z.object({
+  id,
+  name: z.string().max(80),
+  /** Its corners, or the line that a path follows. */
+  points: z.array(pointSchema).min(2).max(200),
+  /** Only for a path. */
+  width: z.number().min(0.2).max(20).optional(),
+  /** Runs through its corners as a soft line. */
+  curved: z.boolean().optional(),
+  finish: finishSchema,
+  /** What stands around it. */
+  edge: z
+    .object({
+      type: z.enum(['fence', 'hedge', 'wall']),
+      height: z.number().min(0.2).max(4),
+      finish: finishSchema.optional(),
+    })
+    .optional(),
+  /** Full of flowers. */
+  planted: z.boolean().optional(),
+});
+
 /** A picture of an existing plan to draw over, from its top left corner. */
 export const traceSchema = z.object({
   src: z
@@ -130,6 +153,8 @@ export const designSchema = z.object({
   items: z.record(id, itemSchema),
   /** Dimensions and texts on the plan. */
   notes: z.record(id, noteSchema).default({}),
+  /** Only for the lowest floor. Later ones lie on top. */
+  areas: z.record(id, areaSchema).default({}),
   trace: traceSchema.optional(),
   /** Only for the floor right under the roof. */
   slope: slopeSchema.optional(),
@@ -180,6 +205,7 @@ export type Point = z.infer<typeof pointSchema>;
 export type Wall = z.infer<typeof wallSchema>;
 export type Opening = z.infer<typeof openingSchema>;
 export type Note = z.infer<typeof noteSchema>;
+export type Area = z.infer<typeof areaSchema>;
 export type Trace = z.infer<typeof traceSchema>;
 export type Room = z.infer<typeof roomSchema>;
 export type Product = z.infer<typeof productSchema>;

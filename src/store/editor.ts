@@ -7,7 +7,7 @@ import type { Units } from '../model/units';
 
 export type Selection =
   | { kind: 'wall'; id: string; side?: Side }
-  | { kind: 'point' | 'room' | 'opening' | 'item' | 'note'; id: string }
+  | { kind: 'point' | 'room' | 'opening' | 'item' | 'note' | 'area'; id: string }
   | { kind: 'items'; ids: string[] };
 
 /** The furniture that is selected, alone or together. */
@@ -22,11 +22,12 @@ export type Tool =
   | { type: 'label' }
   | { type: 'trace'; mode: 'move' | 'scale' }
   | { type: 'opening'; style: string }
-  | { type: 'item'; item: Item };
+  | { type: 'item'; item: Item }
+  | { type: 'area'; kind: string };
 
 /** The catalogue shown beside the tools. */
 export type PanelName =
-  'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen' | 'power' | 'sun';
+  'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen' | 'power' | 'sun' | 'garden';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -59,6 +60,8 @@ interface EditorStore {
   selection: Selection | null;
   /** First corner of the wall or room being drawn. */
   draft: Point | null;
+  /** The corners so far of the area being drawn. The last one is the draft. */
+  corners: Point[];
   /** The line marked on the picture to set its scale. */
   line: [Point, Point] | null;
   panel: PanelName | null;
@@ -73,7 +76,11 @@ interface EditorStore {
   /** The furniture that a click would place. */
   ghostItem: Item | null;
 
+  /** Counts requests to show everything on the plan. */
+  fits: number;
+
   setView: (view: View) => void;
+  fitPlan: () => void;
   setCutaway: (cutaway: boolean) => void;
   setExterior: (exterior: boolean) => void;
   setHour: (hour: number) => void;
@@ -86,6 +93,7 @@ interface EditorStore {
   /** Selects pieces of furniture, whether there are none, one or more. */
   selectItems: (ids: string[]) => void;
   setDraft: (draft: Point | null) => void;
+  setCorners: (corners: Point[]) => void;
   setLine: (line: [Point, Point] | null) => void;
   setDialog: (dialog: EditorStore['dialog']) => void;
   setPanel: (panel: PanelName | null) => void;
@@ -109,6 +117,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   tool: { type: 'select' },
   selection: null,
   draft: null,
+  corners: [],
   line: null,
   panel: null,
   issue: null,
@@ -117,7 +126,10 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   ghost: null,
   ghostItem: null,
 
+  fits: 0,
+
   setView: (view) => set({ view }),
+  fitPlan: () => set({ fits: get().fits + 1 }),
   setCutaway: (cutaway) => set({ cutaway }),
   setExterior: (exterior) => set({ exterior, selection: null }),
   // Another time of day is a fresh start for all lamps.
@@ -134,7 +146,15 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     set({ units });
   },
   setTool: (tool) =>
-    set({ tool, draft: null, line: null, ghost: null, ghostItem: null, selection: null }),
+    set({
+      tool,
+      draft: null,
+      corners: [],
+      line: null,
+      ghost: null,
+      ghostItem: null,
+      selection: null,
+    }),
   select: (selection) => set({ selection, issue: null }),
   selectItems: (ids) =>
     set({
@@ -142,13 +162,22 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       selection:
         ids.length > 1 ? { kind: 'items', ids } : ids[0] ? { kind: 'item', id: ids[0] } : null,
     }),
-  setDraft: (draft) => set({ draft }),
+  setDraft: (draft) => set({ draft, corners: [] }),
+  setCorners: (corners) => set({ corners, draft: corners.at(-1) ?? null }),
   setLine: (line) => set({ line, draft: null }),
   setDialog: (dialog) => set({ dialog }),
   setIssue: (issue) => set({ issue }),
   setCategory: (category) => set({ category }),
   setPanel: (panel) =>
-    set({ panel, tool: { type: 'select' }, draft: null, line: null, ghost: null, ghostItem: null }),
+    set({
+      panel,
+      tool: { type: 'select' },
+      draft: null,
+      corners: [],
+      line: null,
+      ghost: null,
+      ghostItem: null,
+    }),
   setGhost: (ghost) => set({ ghost }),
   setGhostItem: (ghostItem) => set({ ghostItem }),
   startPlacing: (id) => {

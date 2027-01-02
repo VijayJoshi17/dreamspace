@@ -2564,3 +2564,96 @@ a.button {
     padding: 6px 2px;
   }
 }
+
+/* Garden ------------------------------------------------------------------ */
+
+.garden {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.garden > * {
+  flex-shrink: 0;
+}
+
+.garden .tiles {
+  overflow: visible;
+}
+
+.garden h3 {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ground-swatch {
+  width: 100%;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: var(--radius);
+}
+
+.areas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.areas button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+}
+
+.areas button:hover {
+  background: var(--hover);
+}
+
+.areas button[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.areas span:last-child {
+  color: var(--muted);
+}
+
+.plan-area {
+  stroke: rgb(27 42 51 / 30%);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-area.selected {
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+
+.plan-corner.between {
+  fill: var(--accent);
+  stroke: #fff;
+}
+
+.plan-draft > polyline {
+  fill: rgb(200 65 11 / 8%);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.plan-draft > polyline.open {
+  fill: none;
+}
+
+@media (pointer: coarse) {
+  .areas button {
+    min-height: 44px;
+  }
+}

@@ -14,6 +14,7 @@ import { formatLength } from '../model/units';
 import { addInRoom } from '../store/actions';
 import { useEditor } from '../store/editor';
 import { CheckPanel } from './CheckPanel';
+import { GardenPanel } from './GardenPanel';
 import { KitchenPanel } from './KitchenPanel';
 import { PowerPanel } from './PowerPanel';
 import { SunPanel } from './SunPanel';
@@ -59,6 +60,13 @@ export function Catalogue() {
     return (
       <CataloguePanel title="Sunlight">
         <SunPanel />
+      </CataloguePanel>
+    );
+  }
+  if (panel === 'garden') {
+    return (
+      <CataloguePanel title="Garden">
+        <GardenPanel />
       </CataloguePanel>
     );
   }
