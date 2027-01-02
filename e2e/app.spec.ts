@@ -218,6 +218,28 @@ test('plan sockets and switches for a floor', async ({ page }) => {
   await expect(page.locator('.plan-symbol')).toHaveCount(0);
 });
 
+test('see when the sun shines into a room', async ({ page }) => {
+  await start(page, /Studio/);
+  await view(page, 'Plan');
+  await page.getByRole('button', { name: 'Sun', exact: true }).click();
+  await page.getByLabel('Near').selectOption('London');
+  await expect(page.getByLabel('Latitude')).toHaveValue('51.5°');
+  await page.getByLabel('Month').selectOption('December');
+  const panel = page.getByRole('complementary', { name: 'Sunlight' });
+  await expect(panel.getByText(/^\d+ h/)).toBeVisible();
+  await expect(panel.getByText('No windows')).toBeVisible();
+  await page.getByLabel('Time of the sun').fill('12');
+  await expect(page.locator('.plan-sun path').first()).toBeAttached();
+  await page.getByLabel('Time of the sun').fill('2');
+  await expect(page.locator('.plan-sun path')).toHaveCount(0);
+
+  const compass = (await page.locator('.compass').boundingBox())!;
+  await page.mouse.click(compass.x + compass.width - 8, compass.y + compass.height / 2);
+  await expect(page.getByLabel('North')).toHaveValue('90°');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByLabel('North')).toHaveValue('0°');
+});
+
 test('curve a wall and put a window in it', async ({ page }) => {
   await start(page, /Studio/);
   await view(page, 'Plan');

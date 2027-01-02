@@ -52,6 +52,7 @@ import { PlanLow } from './PlanLow';
 import { PlanNote } from './PlanNote';
 import { PlanOpening } from './PlanOpening';
 import { PlanCircuits } from './PlanSymbol';
+import { PlanSun } from './PlanSun';
 import { PlanWalker } from './PlanWalker';
 import { useViewport } from './useViewport';
 
@@ -108,6 +109,7 @@ export function PlanView() {
     setGhostItem,
   } = useEditor();
   const wiring = useEditor((s) => s.panel === 'power');
+  const sunny = useEditor((s) => s.panel === 'sun');
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [typed, setTyped] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
@@ -484,6 +486,7 @@ export function PlanView() {
               className={isSelected('opening', o.id) ? 'selected' : ''}
             />
           ))}
+          {sunny && <PlanSun />}
           <PlanIssues />
           {ghost && <PlanOpening design={design} opening={ghost} className="ghost" />}
           {ghostItem && <PlanItem item={ghostItem} className="ghost" />}
