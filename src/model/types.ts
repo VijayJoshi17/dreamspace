@@ -68,6 +68,12 @@ export const productSchema = z.object({
   owned: z.boolean().optional(),
 });
 
+/** A picture of the user, kept in the home itself. */
+const pictureSchema = z
+  .string()
+  .max(12_000_000)
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/);
+
 export const itemSchema = z.object({
   id,
   type: z.string().max(64),
@@ -81,6 +87,8 @@ export const itemSchema = z.object({
   height: size,
   finishes: z.record(z.string().max(64), finishSchema),
   product: productSchema.optional(),
+  /** What is in a picture frame. */
+  photo: pictureSchema.optional(),
 });
 
 export const noteSchema = z.discriminatedUnion('kind', [
@@ -121,10 +129,7 @@ export const areaSchema = z.object({
 
 /** A picture of an existing plan to draw over, from its top left corner. */
 export const traceSchema = z.object({
-  src: z
-    .string()
-    .max(12_000_000)
-    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/),
+  src: pictureSchema,
   x: metres,
   y: metres,
   width: size,

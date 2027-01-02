@@ -2237,7 +2237,7 @@ a.button {
   flex-shrink: 0;
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 1200px) {
   .topbar {
     gap: 8px;
   }
@@ -2735,4 +2735,20 @@ a.button {
   .works-legend {
     font-size: 3.4mm;
   }
+}
+
+/* Own pictures ------------------------------------------------------------ */
+
+.photo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.photo-field img {
+  width: 100%;
+  max-height: 160px;
+  border-radius: var(--radius-card);
+  background: var(--ground);
+  object-fit: contain;
 }

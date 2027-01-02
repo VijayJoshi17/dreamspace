@@ -52,6 +52,11 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - Put dormers in the slope, pointed or wide, for headroom and a window
 - See how much of the floor is at least 2 m high, and what does not fit under the slope
 
+**Hang your own pictures**
+
+- Put your photos and art in frames, posters, canvases and table frames, which take on their proportions
+- See them up close in 3D and on a walk. They stay in the home itself and never go into a shared link
+
 **Plan the building work**
 
 - Compare two versions of a home and see what has to come down (yellow) and what is new (red)

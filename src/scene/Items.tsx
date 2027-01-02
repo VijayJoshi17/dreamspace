@@ -2,6 +2,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { Plane, Vector3, type Group } from 'three';
 import { itemType, type ItemType } from '../catalog/furniture';
+import { holdsPhoto, photoPart } from '../catalog/photo';
 import { slopeAt } from '../catalog/placing';
 import { materialOf } from '../catalog/materials';
 import { contains, dot, project, rotate, sub } from '../model/geometry';
@@ -12,6 +13,7 @@ import { dragItem, grabItem, placeGhostItem, previewItem, toggleItem } from '../
 import { selectedItems, useEditor } from '../store/editor';
 import { useWalk } from '../store/walk';
 import { itemGeometries } from './itemGeometry';
+import { Photo } from './Photo';
 import { materialFor } from './materials';
 import { BoxOutline } from './Outline';
 import { useDrag } from './useDrag';
@@ -141,19 +143,25 @@ export function ItemParts({
     [type, width, depth, height],
   );
   useEffect(() => () => parts.forEach((p) => p.geometry.dispose()), [parts]);
-  return parts.map(({ slot, geometry }) => {
-    const finish = item.finishes[slot] ?? type.slots[slot]!.finish;
-    const { opacity = 1, glow = 0 } = materialOf(finish);
-    return (
-      <mesh
-        key={slot}
-        geometry={geometry}
-        material={materialFor(finish, lit)}
-        castShadow={opacity === 1 && glow === 0}
-        receiveShadow
-      />
-    );
-  });
+  const framed = item.photo && holdsPhoto(type) ? photoPart(type, item) : undefined;
+  return (
+    <>
+      {parts.map(({ slot, geometry }) => {
+        const finish = item.finishes[slot] ?? type.slots[slot]!.finish;
+        const { opacity = 1, glow = 0 } = materialOf(finish);
+        return (
+          <mesh
+            key={slot}
+            geometry={geometry}
+            material={materialFor(finish, lit)}
+            castShadow={opacity === 1 && glow === 0}
+            receiveShadow
+          />
+        );
+      })}
+      {framed && <Photo src={item.photo!} part={framed} />}
+    </>
+  );
 }
 
 /** Follows the pointer across the floor while furniture is being placed. */

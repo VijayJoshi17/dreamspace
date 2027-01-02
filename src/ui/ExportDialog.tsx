@@ -72,7 +72,7 @@ const OPTIONS: Option[] = [
       } catch {
         throw new Error('The link could not be copied. Allow access to the clipboard and retry.');
       }
-      return 'The link was copied. It contains the home itself, without traced pictures.';
+      return 'The link was copied. It contains the home itself, without your own pictures.';
     },
   },
   {

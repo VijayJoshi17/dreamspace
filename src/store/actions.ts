@@ -1,3 +1,5 @@
+import { framePhoto, holdsPhoto } from '../catalog/photo';
+import { readPicture } from './picture';
 import { areaKind, createArea, makeGarden } from '../catalog/garden';
 import { itemType } from '../catalog/furniture';
 import { createItem, duplicateItems, placeItem, shiftItems, turnItems } from '../catalog/placing';
@@ -70,6 +72,13 @@ export function previewItem(p: Point, tolerance: number) {
   setGhostItem(placeItem(useDesign.getState().design, tool.item, p, tolerance));
 }
 
+/** An empty frame asks for a picture, which the catalogue would cover on a phone. */
+function askForPhoto(type: string) {
+  if (holdsPhoto(itemType(type)) && window.matchMedia('(max-width: 760px)').matches) {
+    useEditor.getState().setPanel(null);
+  }
+}
+
 /** Adds the furniture being previewed; `keep` carries on with another one. */
 export function placeGhostItem(keep: boolean) {
   const { ghostItem, startPlacing, setTool, select } = useEditor.getState();
@@ -78,6 +87,7 @@ export function placeGhostItem(keep: boolean) {
   if (keep) return startPlacing(ghostItem.type);
   setTool({ type: 'select' });
   select({ kind: 'item', id: ghostItem.id });
+  askForPhoto(ghostItem.type);
 }
 
 /** Adds furniture without pointing at a place: in the selected room, or the largest. */
@@ -97,6 +107,7 @@ export function addInRoom(type: string) {
   apply(addItem(item));
   useEditor.getState().setTool({ type: 'select' });
   useEditor.getState().select({ kind: 'item', id: item.id });
+  askForPhoto(type);
 }
 
 /** Selects the next or previous room, opening or piece of furniture on this floor. */
@@ -224,23 +235,21 @@ export function addNote(note: Note) {
 /** The most pixels a traced picture keeps along either side. */
 const TRACE_PIXELS = 2200;
 
+/** Enough for a print that is seen from close by, while many still fit in a home. */
+const PHOTO_PIXELS = 1024;
+
+/** Puts a picture of the user in a frame, which takes on its proportions. */
+export async function addPhoto(id: string, file: Blob) {
+  const { src, aspect } = await readPicture(file, PHOTO_PIXELS);
+  useDesign.getState().apply((d) => framePhoto(d, id, src, aspect));
+}
+
 /** Puts a picture behind the plan of the current floor. */
 export async function addTrace(file: Blob) {
-  const image = await createImageBitmap(file);
-  const k = Math.min(1, TRACE_PIXELS / Math.max(image.width, image.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(image.width * k);
-  canvas.height = Math.round(image.height * k);
-  const context = canvas.getContext('2d')!;
-  // Transparent drawings are usually meant to be on white.
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  const src = canvas.toDataURL('image/jpeg', 0.85);
+  const { src, aspect } = await readPicture(file, TRACE_PIXELS);
   // A first guess; most plans show a home about this wide.
   const width = 12;
-  const height = (width * canvas.height) / canvas.width;
+  const height = width / aspect;
   useDesign
     .getState()
     .apply((d) => ({ ...d, trace: { src, x: 0, y: 0, width, height, opacity: 0.6 } }));
