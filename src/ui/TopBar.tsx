@@ -4,6 +4,7 @@ import { useDesign } from '../store/design';
 import { useEditor, type View } from '../store/editor';
 import { ONLINE } from '../store/online';
 import { useProjects } from '../store/projects';
+import { leaveHome, stepInside, useWalk } from '../store/walk';
 
 const VIEWS: { view: View; label: string; key: string }[] = [
   { view: 'plan', label: 'Plan', key: '1' },
@@ -20,6 +21,8 @@ export function TopBar() {
   const units = useEditor((s) => s.units);
   const view = useEditor((s) => s.view);
   const setView = useEditor((s) => s.setView);
+  const inside = useWalk((s) => s.walker !== null) && view === '3d';
+  const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
   const setUnits = useEditor((s) => s.setUnits);
   return (
     <header className="topbar">
@@ -55,13 +58,25 @@ export function TopBar() {
           <button
             key={v}
             type="button"
-            aria-pressed={view === v}
+            aria-pressed={view === v && !inside}
             title={`${label} (${key})`}
-            onClick={() => setView(v)}
+            onClick={() => {
+              if (inside) leaveHome();
+              setView(v);
+            }}
           >
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={inside}
+          disabled={empty}
+          title="Walk through the home as if you were in it (4)"
+          onClick={() => stepInside()}
+        >
+          Inside
+        </button>
       </div>
       <div className="spacer" />
       <button type="button" className="button" onClick={() => openDialog('list')}>

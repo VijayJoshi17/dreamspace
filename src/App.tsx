@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { PlanView } from './plan/PlanView';
 import { useEditor } from './store/editor';
+import { useWalk } from './store/walk';
 import { AccountDialog } from './ui/AccountDialog';
 import { Catalogue } from './ui/Catalogue';
 import { CompareDialog } from './ui/CompareDialog';
@@ -22,8 +23,9 @@ const SceneView = lazy(() => import('./scene/SceneView').then((m) => ({ default:
 export function App() {
   useShortcuts();
   const view = useEditor((s) => s.view);
+  const inside = useWalk((s) => s.walker !== null) && view === '3d';
   return (
-    <div className="app">
+    <div className={inside ? 'app inside' : 'app'}>
       <TopBar />
       <ProjectsDialog />
       <AccountDialog />

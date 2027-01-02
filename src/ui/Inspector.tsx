@@ -1,4 +1,13 @@
-import { Copy, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
+import {
+  Copy,
+  FlipHorizontal2,
+  FlipVertical2,
+  Footprints,
+  RotateCcw,
+  RotateCw,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { itemType } from '../catalog/furniture';
 import { OPENINGS, openingPreset } from '../catalog/openings';
@@ -20,7 +29,7 @@ import { formatArea, formatLength } from '../model/units';
 import { deleteSelection, duplicateSelection, isSelectable, turnItem } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
-import { useWalk } from '../store/walk';
+import { stepInside, useWalk } from '../store/walk';
 import { FinishPicker } from './FinishPicker';
 import { Ideas } from './Ideas';
 import { LengthField, NumberField } from './NumberField';
@@ -271,6 +280,9 @@ function RoomInspector({ id }: { id: string }) {
         <dd>{face && formatArea(floorArea(design, face), units)}</dd>
       </dl>
       <p className="hint">Drag the room on the plan to move it with everything in it.</p>
+      <button type="button" className="button" onClick={() => stepInside(id)}>
+        <Footprints size={16} /> Step inside
+      </button>
       <Tabs
         label="What to change"
         tabs={{

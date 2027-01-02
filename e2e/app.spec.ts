@@ -109,6 +109,37 @@ test('see the home in 3D and walk through it', async ({ page }) => {
   await expect(page.locator('.walk-pad')).toHaveCount(0);
 });
 
+test('step into a room and see things up close', async ({ page }) => {
+  await start(page, /Studio/);
+  await view(page, 'Plan');
+  await page.getByRole('button', { name: 'Inside', exact: true }).click();
+  const scene = page.getByRole('region', { name: '3D view' });
+  await expect(scene.getByRole('img', { name: 'Map of this floor' })).toBeVisible();
+  // The canvas starts small, so its surroundings are measured instead.
+  const box = (await scene.boundingBox())!;
+  const back = scene.getByRole('button', { name: 'Step back' });
+  const spots = [0.72, 0.6, 0.5].flatMap((y) => [0.3, 0.5, 0.7].map((x) => [x, y] as const));
+  for (const [x, y] of spots) {
+    await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+    const shown = await back.waitFor({ timeout: 1500 }).then(
+      () => true,
+      () => false,
+    );
+    if (shown) break;
+  }
+  await expect(back).toBeVisible();
+  await scene.getByRole('button', { name: 'Change' }).click();
+  await expect(page.getByLabel('Width')).toBeVisible();
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.walk-pad')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Plan', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
 test('a real product has its own price, link and budget', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Studio/ }).click();

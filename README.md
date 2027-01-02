@@ -51,7 +51,8 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 **Look around**
 
 - Edit in the plan and in 3D at the same time
-- Walk through the home at eye height, with doors that open
+- Step inside and walk through the home at eye height, with doors that open
+- Tap the floor to go there, or anything to see it up close and change it on the spot
 - Change the time of day, and see the lamps come on in the evening
 
 **Take it with you**

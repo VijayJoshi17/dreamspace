@@ -12,6 +12,9 @@ import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { enterHome, leaveHome, useWalk } from '../store/walk';
+import { CloseUp } from '../ui/CloseUp';
+import { MiniMap } from '../ui/MiniMap';
+import { MouseLook } from '../ui/MouseLook';
 import { WalkPad } from '../ui/WalkPad';
 import { daylight, formatHour, type Daylight } from './daylight';
 import { Items, PlacementSurface } from './Items';
@@ -93,13 +96,7 @@ export function SceneView() {
   const roofline = useDesign((s) => floorElevation(s.home, s.home.floors.length));
   const empty = Object.keys(design.walls).length === 0;
 
-  useEffect(
-    () => () => {
-      leaveHome();
-      setStage(null);
-    },
-    [],
-  );
+  useEffect(() => () => setStage(null), []);
 
   return (
     <div className="scene" role="region" aria-label="3D view">
@@ -152,7 +149,7 @@ export function SceneView() {
           aria-pressed={walking}
           disabled={empty}
           title={walking ? 'Back to the view from above' : 'Walk through the home'}
-          onClick={walking ? leaveHome : enterHome}
+          onClick={walking ? leaveHome : () => enterHome()}
         >
           <Footprints size={16} />
           {walking ? 'Leave' : 'Walk'}
@@ -171,6 +168,7 @@ export function SceneView() {
           />
           <output>{formatHour(hour)}</output>
         </label>
+        {walking && <MouseLook />}
         {!walking && (
           <>
             <button
@@ -200,7 +198,13 @@ export function SceneView() {
           </>
         )}
       </div>
-      {walking && <WalkPad onPress={() => invalidate.current?.()} />}
+      {walking && (
+        <>
+          <WalkPad onPress={() => invalidate.current?.()} />
+          <CloseUp />
+          <MiniMap />
+        </>
+      )}
     </div>
   );
 }

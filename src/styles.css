@@ -1173,6 +1173,106 @@ dialog h3 {
   grid-column: 2;
 }
 
+/* Only the home is left when someone is in it. */
+@media (min-width: 761px) {
+  .app.inside {
+    grid-template-columns: 0 0 1fr;
+  }
+}
+
+.canvas-hint span {
+  display: block;
+  opacity: 0.75;
+}
+
+.inside .rail,
+.inside .catalogue {
+  display: none;
+}
+
+.close-up {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+
+.close-up div {
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.close-up :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close-up small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.close-up .button {
+  flex: none;
+}
+
+.mini-map {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 184px;
+  height: 132px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: rgb(255 255 255 / 88%);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+/* The plan itself is next to it. */
+.plan + .scene .mini-map {
+  display: none;
+}
+
+.mini-map .room {
+  fill: #e6ecee;
+}
+
+.mini-map .room:hover {
+  fill: var(--accent-soft);
+}
+
+.mini-map .wall {
+  fill: var(--ink);
+}
+
+.mini-map .gap {
+  stroke: #fff;
+}
+
+.crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 2px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
 .plan-walker {
   cursor: grab;
 }
@@ -2156,6 +2256,26 @@ a.button {
 
   .sheet {
     height: 140px;
+  }
+
+  .mini-map {
+    width: 128px;
+    height: 92px;
+  }
+
+  /* Below the floors and the map. */
+  .close-up,
+  .scene ~ .canvas-hint.walking {
+    top: 160px;
+  }
+
+  .scene ~ .canvas-hint.walking {
+    width: max-content;
+    max-width: calc(100% - 24px);
+  }
+
+  .close-up {
+    width: max-content;
   }
 
   dialog .content {
