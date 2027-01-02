@@ -10,6 +10,7 @@ import {
 } from '../store/actions';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
+import { leaveHome, stepInside } from '../store/walk';
 
 const ARROWS: Record<string, { x: number; y: number }> = {
   arrowleft: { x: -GRID, y: 0 },
@@ -41,8 +42,12 @@ export function useShortcuts() {
       else if (key === 't') setTool({ type: 'label' });
       else if (key === '1') setView('plan');
       else if (key === '2') setView('split');
-      else if (key === '3') setView('3d');
-      else if (key === 'n') selectNext(e.shiftKey ? -1 : 1);
+      else if (key === '3') {
+        leaveHome();
+        setView('3d');
+      } else if (key === '4') {
+        if (Object.keys(useDesign.getState().design.walls).length > 0) stepInside();
+      } else if (key === 'n') selectNext(e.shiftKey ? -1 : 1);
       else if (key === '?') setDialog('keys');
       else if (key === 'f') setPanel(panel === 'furniture' ? null : 'furniture');
       else if (key === 'q' || key === 'e') {

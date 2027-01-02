@@ -6,13 +6,14 @@ import { useWalk } from '../store/walk';
 export function Hint() {
   const { tool, draft, line } = useEditor();
   const empty = useDesign((s) => Object.keys(s.design.walls).length === 0);
-  const walking = useWalk((s) => s.walker !== null);
+  // Nobody needs to be told twice, and it would cover the view.
+  const walking = useWalk((s) => s.walker !== null && !s.moved);
   let text: string | null = null;
   // Left out on touch screens, where there is usually no keyboard.
   let keys = '';
   if (walking) {
-    text = 'Drag to look around';
-    keys = 'Walk with W A S D or the arrow keys, Shift to hurry, Esc to leave';
+    text = 'Drag to look around. Tap the floor to go there, or anything to see it up close';
+    keys = 'W A S D or the arrow keys walk, Shift hurries, the wheel zooms';
   } else if (tool.type === 'wall') {
     text = draft ? 'Click to place the next corner' : 'Click where the wall starts';
     if (draft) keys = 'Or type a length and press Enter, Esc to finish';
@@ -40,7 +41,7 @@ export function Hint() {
   }
   return (
     text && (
-      <p className="canvas-hint" role="status">
+      <p className={walking ? 'canvas-hint walking' : 'canvas-hint'} role="status">
         {text}
         {keys && <span>{keys}</span>}
       </p>

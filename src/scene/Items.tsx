@@ -8,6 +8,7 @@ import { topology } from '../model/topology';
 import type { Design, Item, Point } from '../model/types';
 import { dragItem, grabItem, placeGhostItem, previewItem, toggleItem } from '../store/actions';
 import { selectedItems, useEditor } from '../store/editor';
+import { useWalk } from '../store/walk';
 import { itemGeometries } from './itemGeometry';
 import { materialFor } from './materials';
 import { BoxOutline } from './Outline';
@@ -69,6 +70,7 @@ interface ItemMeshProps {
 const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY }: ItemMeshProps) {
   const group = useRef<Group>(null);
   const selected = useEditor((s) => selectedItems(s.selection).includes(item.id));
+  const walking = useWalk((s) => s.walker !== null);
   const drag = useDrag({
     onStart: (e) => (e.shiftKey ? toggleItem(item.id) : grabItem(item.id)),
     plane: (grabbed) => new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), grabbed),
@@ -85,13 +87,14 @@ const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY }: ItemMeshPr
       ref={group}
       position={[item.x, item.elevation, item.y]}
       rotation-y={-item.rotation}
+      userData={{ item: item.id }}
       {...drag}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         if (useEditor.getState().tool.type === 'select') e.stopPropagation();
       }}
     >
       <ItemParts item={item} type={type} />
-      {selected && (
+      {selected && !walking && (
         <BoxOutline
           position={[0, item.height / 2, 0]}
           size={[item.width + 0.04, item.height + 0.02, item.depth + 0.04]}

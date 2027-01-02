@@ -47,6 +47,8 @@ const GROUPS: [string, [string, string[]][]][] = [
     [
       ['Walk', ['W A S D', 'Arrow keys']],
       ['Look around', ['Drag']],
+      ['Go there, or look closer', ['Click']],
+      ['Zoom', ['Wheel', '+', '−']],
       ['Leave', ['Esc']],
     ],
   ],
