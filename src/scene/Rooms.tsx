@@ -74,7 +74,7 @@ function RoomSurfaces({
       attic
         ? ceilingGeometry([...rings, ...ceilingHoles], height, attic)
         : surfaceGeometry([...rings, ...ceilingHoles], height, false),
-    [shape, height, JSON.stringify(ceilingHoles), attic && JSON.stringify(attic.planes)],
+    [shape, height, JSON.stringify(ceilingHoles), attic?.key],
   );
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {

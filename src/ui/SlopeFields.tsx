@@ -1,8 +1,11 @@
-import { RotateCw } from 'lucide-react';
+import { Plus, RotateCw } from 'lucide-react';
+import { itemType } from '../catalog/furniture';
 import { shapeRoof, slopeCeilings } from '../catalog/placing';
 import { DEFAULT_ROOF, roofOf } from '../model/roof';
 import type { Slope } from '../model/types';
+import { addInRoom } from '../store/actions';
 import { useDesign } from '../store/design';
+import { useEditor } from '../store/editor';
 import { LengthField, NumberField } from './NumberField';
 
 const SHAPES: Record<Slope['type'], string> = {
@@ -63,6 +66,22 @@ export function SlopeFields({ shape = false }: { shape?: boolean }) {
             max={3}
             onChange={(knee) => applyHome((h) => slopeCeilings(h, { ...slope, knee }))}
           />
+          {shape && (
+            <div className="button-row">
+              {(['dormer', 'roof-window'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="button"
+                  onClick={(e) =>
+                    e.detail === 0 ? addInRoom(id) : useEditor.getState().startPlacing(id)
+                  }
+                >
+                  <Plus size={16} /> {itemType(id)!.name}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
     </>

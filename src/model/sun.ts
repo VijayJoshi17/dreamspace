@@ -1,4 +1,5 @@
 import { add, contains, cross, dot, leftOf, lerp, rotate, scale, sub, unit } from './geometry';
+import { CHEEK, dormersOf, dormerWindow } from './dormer';
 import { floorElevation } from './home';
 import { heightOn, ROOF_WINDOW, roofFaces, roofOf, type RoofFace } from './roof';
 import { atticOf } from './attic';
@@ -148,6 +149,34 @@ function panesOf(home: Home, floor: Design): Pane[] {
           add(on(-half, inner), reach(o.sill + o.height)),
         ];
       },
+    });
+  }
+
+  for (const { item, front, out, eaves } of dormersOf(floor)) {
+    const room = shapes.find(({ outer }) => contains(outer, item))?.room.id;
+    if (!room) continue;
+    const glass = dormerWindow(item.width, eaves);
+    const along = leftOf(out);
+    const on = (s: number, n: number) => add(front, add(scale(along, s), scale(out, n)));
+    const [low, high] = [item.elevation + glass.sill, item.elevation + glass.sill + glass.height];
+    panes.push({
+      room,
+      eyes: [-0.3, 0.3].flatMap((k) =>
+        [0.3, 0.7].map((v): [Point, number] => [
+          on(k * glass.width, 0.01),
+          elevation + low + v * (high - low),
+        ]),
+      ),
+      faces: (sun) => dot(sun, out) > 0.1 * Math.abs(dot(sun, along)),
+      patch: (sun) =>
+        [
+          [-1, low],
+          [1, low],
+          [1, high],
+          [-1, high],
+        ].map(([k, z]) =>
+          add(on((k! * glass.width) / 2, -CHEEK), scale(sun, -z! / Math.sin(sun.height))),
+        ),
     });
   }
 

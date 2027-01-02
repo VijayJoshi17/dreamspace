@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { settleRoof } from '../catalog/placing';
 import { emptyHome } from '../model/home';
 import type { Design, Home } from '../model/types';
 
@@ -38,7 +39,8 @@ interface DesignStore extends Snapshot {
 
 const initial = (home: Home): Snapshot => ({ home, design: home.floors[0]! });
 
-function withFloor({ home, design }: Snapshot, next: Design): Snapshot {
+function withFloor({ home, design }: Snapshot, changed: Design): Snapshot {
+  const next = settleRoof(design, changed);
   if (next === design) return { home, design };
   return {
     home: { ...home, floors: home.floors.map((f) => (f.id === design.id ? next : f)) },

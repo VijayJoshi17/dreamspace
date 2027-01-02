@@ -12,8 +12,14 @@ function turn([x, y, z]: Vec, [rx, ry, rz]: Vec): Vec {
 }
 
 /** Points on the surface of a part that define its silhouette. */
-function surface({ shape, size: [w, h, d], taper = 1 }: Part): Vec[] {
+function surface({ shape, size: [w, h, d], taper = 1, side = [] }: Part): Vec[] {
   const points: Vec[] = [];
+  if (shape === 'prism') {
+    return side.flatMap(([z, y]): Vec[] => [
+      [-w / 2, y, z],
+      [w / 2, y, z],
+    ]);
+  }
   if (shape === 'box') {
     for (const i of [-1, 1]) {
       for (const j of [-1, 1])

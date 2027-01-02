@@ -106,7 +106,15 @@ A floor can carry the shape of the roof that comes down into it (`Design.slope`)
 ceiling is at any place. Walls, ceilings, gables, furnishing, the layout check and
 the walk all ask it, so they cannot disagree. Ceilings and walls are cut along the
 lines where planes meet. A roof window is an item that lies in the slope, and its
-opening is cut out of both the ceiling and the covering. Only the top floor slopes:
+opening is cut out of both the ceiling and the covering.
+
+A dormer is an item too, but its roof is one more part of the roof of the home
+(`model/dormer.ts`). Where it stands, `atticOf` answers with the ceiling of the
+dormer, so everything above follows it, and `Attic.main` is the roof without
+dormers. How far a dormer goes back and how high it stands follow from the slope:
+`hangUp` sets both when it is placed, and again when the roof or the walls change.
+
+Only the top floor slopes:
 adding a floor above makes it level again.
 
 ### Versions: homes of their own

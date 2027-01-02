@@ -2,6 +2,7 @@ import { isElectrical } from '../catalog/electrical';
 import { itemType } from '../catalog/furniture';
 import { finishColor, lighten } from '../catalog/materials';
 import { planSymbol } from '../catalog/symbol';
+import { CHEEK, eavesOf, isDormer } from '../model/dormer';
 import type { Item } from '../model/types';
 import { PlanSymbol } from './PlanSymbol';
 
@@ -37,6 +38,14 @@ export function PlanItem({ item, className }: { item: Item; className: string })
 function PlanRoofWindow({ item, className }: { item: Item; className: string }) {
   const [w, d] = [item.width, item.depth];
   const outline = `M${-w / 2} ${-d / 2}h${w}v${d}h${-w}Z`;
+  const back = item.type === 'dormer' ? d * (eavesOf(true, w, item.height) / item.height) : d;
+  const lines = !isDormer(item)
+    ? `M${-w / 2} ${-d / 2}L${w / 2} ${d / 2}M${w / 2} ${-d / 2}L${-w / 2} ${d / 2}`
+    : // The ridge and valleys of a pointed roof, and the window in front.
+      `M${-w / 2} ${d / 2 - CHEEK}h${w}` +
+      (item.type === 'dormer'
+        ? `M0 ${d / 2}V${-d / 2}L${-w / 2} ${d / 2 - back}M0 ${-d / 2}L${w / 2} ${d / 2 - back}`
+        : '');
   return (
     <g
       data-kind="item"
@@ -46,11 +55,7 @@ function PlanRoofWindow({ item, className }: { item: Item; className: string }) 
     >
       <title>{itemType(item.type)?.name}</title>
       <path d={outline} fill="#fff" fillOpacity={0.35} strokeDasharray=".1 .06" />
-      <path
-        d={`M${-w / 2} ${-d / 2}L${w / 2} ${d / 2}M${w / 2} ${-d / 2}L${-w / 2} ${d / 2}`}
-        fill="none"
-        strokeDasharray=".1 .06"
-      />
+      <path d={lines} fill="none" strokeDasharray=".1 .06" />
       <path className="footprint" d={outline} />
     </g>
   );

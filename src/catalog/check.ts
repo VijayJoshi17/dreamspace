@@ -12,6 +12,7 @@ import {
   sub,
   unit,
 } from '../model/geometry';
+import { isDormer } from '../model/dormer';
 import { stairwells } from '../model/home';
 import { alongWall, roomWalls, updateOpening } from '../model/operations';
 import { ROOF_WINDOW, roofOf, type Plane } from '../model/roof';
@@ -21,7 +22,7 @@ import { formatLength, type Units } from '../model/units';
 import { itemType } from './furniture';
 import { roomKind } from './furnish';
 import { openingPreset } from './openings';
-import { ceilingAt, footprint, headroom, slopeAt } from './placing';
+import { ceilingAt, footprint, headroom, levelAt } from './placing';
 import { isPassage, wallBlocks, type Block } from './walking';
 
 /** Something about a floor that would be a nuisance to live with. */
@@ -326,7 +327,7 @@ class Checker {
       const light =
         openings.some(
           (o) => o.kind === 'window' || o.style === 'sliding' || o.style === 'glazed',
-        ) || this.items.some((i) => i.type === ROOF_WINDOW && contains(outer, i));
+        ) || this.items.some((i) => (i.type === ROOF_WINDOW || isDormer(i)) && contains(outer, i));
       if (!light && (kind === 'bedroom' || kind === 'kids' || kind === 'living')) {
         this.issues.push({
           id: `no-window ${room.id}`,
@@ -584,23 +585,45 @@ class Checker {
   /** Roof windows need the sky right above them. */
   private checkRoofWindows() {
     const attic = atticOf(this.design);
-    for (const item of this.items) {
-      if (item.type !== ROOF_WINDOW) continue;
+    const inRoof = this.items.filter((i) => i.type === ROOF_WINDOW || isDormer(i));
+    inRoof.forEach((a, i) => {
+      for (const b of inRoof.slice(i + 1)) {
+        if (!overlap(footprint(a), footprint(b), 0.02)) continue;
+        this.issues.push({
+          id: `roof ${a.id} ${b.id}`,
+          level: 'problem',
+          title: `The ${nameOf(a)} and the ${nameOf(b)} are in the same place`,
+          text: () => 'Move one of them along the roof',
+          items: [a.id, b.id],
+          areas: [footprint(a), footprint(b)],
+        });
+      }
+    });
+    for (const item of inRoof) {
       const shape = footprint(item);
       const same = (a: Plane, b: Plane) =>
         distance(a.rise, b.rise) < 1e-6 && Math.abs(a.base - b.base) < 1e-6;
       const inSlope =
-        slopeAt(this.design, item) > 0 &&
-        shape.every((p) => slopeAt(this.design, p) > 0 && same(attic!.over(p), attic!.over(item)));
-      if (attic ? inSlope : this.flat) continue;
+        attic !== null &&
+        footprint({ ...item, width: item.width - 0.06, depth: item.depth - 0.06 }).every(
+          (p) =>
+            same(attic.main.over(p), attic.main.over(item)) &&
+            this.rooms.some(({ outer }) => contains(outer, p)) &&
+            (isDormer(item) || attic.main.height(p) < levelAt(this.design, p)),
+        );
+      if (attic ? inSlope : this.flat && !isDormer(item)) continue;
       this.issues.push({
         id: `roof-window ${item.id}`,
         level: 'problem',
-        title: 'The roof window is not in the slope of the roof',
+        title: `The ${nameOf(item)} is not in the slope of the roof`,
         text: () =>
           attic
-            ? 'Move it to where the ceiling slopes, so that light can come in'
-            : 'Turn on sloped ceilings, or choose a flat roof',
+            ? isDormer(item)
+              ? 'Make it lower or narrower, or move it to a larger side of the roof'
+              : 'Move it to where the ceiling slopes, so that light can come in'
+            : isDormer(item)
+              ? 'Turn on sloped ceilings, which it needs'
+              : 'Turn on sloped ceilings, or choose a flat roof',
         items: [item.id],
         areas: [shape],
       });

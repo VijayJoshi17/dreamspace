@@ -1,4 +1,5 @@
-import { contains, distance, dot, lerp, project, sub } from './geometry';
+import { dormersOf } from './dormer';
+import { bounds, contains, distance, dot, lerp, project, sub } from './geometry';
 import { roomWalls } from './operations';
 import { clip, heightOn, roofPlanes, type Plane } from './roof';
 import { roomShapes } from './topology';
@@ -12,10 +13,19 @@ export interface Attic {
   /** The lower surface of the roof over a place. */
   over: (p: Point) => Plane;
   height: (p: Point) => number;
+  /** The same without dormers. */
+  main: { over: (p: Point) => Plane; height: (p: Point) => number };
   /** Lines on the plan where the surface changes direction, as planes that are zero there. */
-  creases: Plane[];
-  planes: Plane[];
-  steep: number;
+  creases: Cut[];
+  planes: Cut[];
+  /** Tells whether two are alike. */
+  key: string;
+}
+
+interface Cut {
+  line: Plane;
+  /** Where it matters, for what is only in one place. */
+  within?: NonNullable<ReturnType<typeof bounds>>;
 }
 
 const cache = new WeakMap<Design, Attic | null>();
@@ -47,23 +57,42 @@ function build(design: Design): Attic | null {
       .map((part) => lowest(part.planes, p))
       .reduce((a, b) => (heightOn(b, p) > heightOn(a, p) ? b : a));
   };
-  const planes = parts.flatMap((p) => p.planes);
-  const creases = planes.flatMap((a, i) => planes.slice(i + 1).map((b) => minus(a, b)));
-  if (parts.length > 1) {
-    for (const { outline } of parts) {
-      outline.forEach((p, i) => {
-        const q = outline[(i + 1) % outline.length]!;
-        const rise = { x: q.y - p.y, y: p.x - q.x };
-        creases.push({ rise, base: -dot(rise, p) });
-      });
-    }
+  const pairs = (list: Plane[]) =>
+    list.flatMap((a, i) => list.slice(i + 1).map((b) => ({ line: minus(a, b) })));
+  const edges = (outline: Point[]) =>
+    outline.map((p, i) => {
+      const q = outline[(i + 1) % outline.length]!;
+      const rise = { x: q.y - p.y, y: p.x - q.x };
+      return { line: { rise, base: -dot(rise, p) } };
+    });
+  const main = parts.flatMap((p) => p.planes);
+  const creases: Cut[] = pairs(main);
+  if (parts.length > 1) creases.push(...parts.flatMap((p) => edges(p.outline)));
+  const planes: Cut[] = main.map((line) => ({ line }));
+
+  const dormers = dormersOf(design);
+  for (const d of dormers) {
+    const within = bounds(d.outline)!;
+    const own = [
+      ...pairs(d.planes),
+      ...d.planes.flatMap((a) => main.map((b) => ({ line: minus(a, b) }))),
+      ...edges(d.outline),
+    ];
+    creases.push(...own.map(({ line }) => ({ line, within })));
+    planes.push(...d.planes.map((line) => ({ line, within })));
   }
+  const withDormers = (p: Point) =>
+    dormers
+      .filter((d) => contains(d.outline, p))
+      .map((d) => lowest(d.planes, p))
+      .reduce((a, b) => (heightOn(b, p) > heightOn(a, p) ? b : a), over(p));
   return {
-    over,
-    height: (p) => heightOn(over(p), p),
-    creases: creases.filter((c) => steepness(c) > 1e-9),
+    over: withDormers,
+    height: (p) => heightOn(withDormers(p), p),
+    main: { over, height: (p) => heightOn(over(p), p) },
+    creases: creases.filter((c) => steepness(c.line) > 1e-9),
     planes,
-    steep: Math.tan((design.slope!.pitch * Math.PI) / 180),
+    key: JSON.stringify([parts, dormers.map((d) => [d.outline, d.planes])]),
   };
 }
 
@@ -77,8 +106,10 @@ export interface Facet {
 export function facets(attic: Attic, polygon: Point[], ceiling: number): Facet[] {
   const flat = level(ceiling);
   let pieces = [polygon];
-  for (const line of [...attic.creases, ...attic.planes.map((p) => minus(p, flat))]) {
+  const cuts = attic.planes.map(({ line, within }) => ({ line: minus(line, flat), within }));
+  for (const { line, within } of [...attic.creases, ...cuts]) {
     pieces = pieces.flatMap((piece) => {
+      if (within && !near(within, piece)) return [piece];
       const values = piece.map((p) => heightOn(line, p));
       if (Math.min(...values) > -1e-6 || Math.max(...values) < 1e-6) return [piece];
       return [clip(piece, (p) => heightOn(line, p)), clip(piece, (p) => -heightOn(line, p))].filter(
@@ -94,18 +125,36 @@ export function facets(attic: Attic, polygon: Point[], ceiling: number): Facet[]
   });
 }
 
+const near = (box: NonNullable<Cut['within']>, piece: Point[]) =>
+  Math.min(...piece.map((p) => p.x)) < box.maxX &&
+  Math.max(...piece.map((p) => p.x)) > box.minX &&
+  Math.min(...piece.map((p) => p.y)) < box.maxY &&
+  Math.max(...piece.map((p) => p.y)) > box.minY;
+
 /** How high something up to `ceiling` can be along a line: pairs of distance and height. */
 export function profile(attic: Attic, from: Point, to: Point, ceiling: number): [number, number][] {
   const length = distance(from, to);
   const stops = [0, 1];
-  for (const line of [...attic.creases, ...attic.planes.map((p) => minus(p, level(ceiling)))]) {
+  const cuts = attic.planes.map(({ line }) => ({ line: minus(line, level(ceiling)) }));
+  for (const { line } of [...attic.creases, ...cuts]) {
     const [v, w] = [heightOn(line, from), heightOn(line, to)];
     if (v * w < 0) stops.push(v / (v - w));
   }
   const all = stops
     .sort((a, b) => a - b)
     .filter((t, i, list) => i === 0 || (t - list[i - 1]!) * length > 1e-4)
-    .map((t): [number, number] => [t * length, Math.min(ceiling, attic.height(lerp(from, to, t)))]);
+    .flatMap((t): [number, number][] => {
+      const at = (s: number) => Math.min(ceiling, attic.height(lerp(from, to, s / length)));
+      const s = t * length;
+      if (t === 0 || t === 1) return [[s, at(s)]];
+      // Beside a dormer, or where roofs meet in a step, the height jumps.
+      const [before, after] = [at(s - STEP), at(s + STEP)];
+      if (Math.abs(before - after) < 1e-3) return [[s, at(s)]];
+      return [
+        [s - STEP, before],
+        [s + STEP, after],
+      ];
+    });
   // Most lines cross where nothing changes.
   return all.filter(([s, y], i) => {
     const [before, after] = [all[i - 1], all[i + 1]];
@@ -115,6 +164,8 @@ export function profile(attic: Attic, from: Point, to: Point, ceiling: number): 
     return Math.abs(straight - y) > 1e-5;
   });
 }
+
+const STEP = 2e-5;
 
 /** The area under a profile. */
 export const areaUnder = (line: [number, number][]) =>
@@ -147,7 +198,7 @@ export function roomUnder(design: Design, roomId: string, ceiling: number, wante
       const height = attic.height(p);
       all++;
       if (Math.min(height, ceiling) >= wanted) tall++;
-      surface += height < ceiling ? Math.hypot(1, attic.steep) : 1;
+      surface += height < ceiling ? Math.hypot(1, steepness(attic.over(p))) : 1;
     }
   }
   return all ? { tall: tall / all, surface: surface / all } : null;
@@ -155,7 +206,7 @@ export function roomUnder(design: Design, roomId: string, ceiling: number, wante
 
 /** Areas where the roof is at least this high, for marking them on the plan. */
 export function tallAreas(design: Design, wanted = UPRIGHT): Point[][] {
-  return roofPlanes(design, design.slope!)
+  return [...roofPlanes(design, design.slope!), ...dormersOf(design)]
     .map(({ outline, planes }) =>
       planes.reduce((rest, plane) => clip(rest, (p) => wanted - heightOn(plane, p)), outline),
     )

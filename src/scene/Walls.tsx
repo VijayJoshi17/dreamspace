@@ -113,7 +113,7 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
       JSON.stringify(openings),
       endA,
       endB,
-      attic && JSON.stringify(attic.planes),
+      attic?.key,
     ],
   );
   const stubGeometry = useGeometry(

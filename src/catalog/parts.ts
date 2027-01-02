@@ -6,11 +6,13 @@ import type { Finish } from '../model/types';
  */
 export interface Part {
   /** A ring lies flat; the middle of `size` is how thick it is. */
-  shape: 'box' | 'cylinder' | 'ball' | 'ring';
+  shape: 'box' | 'cylinder' | 'ball' | 'ring' | 'prism';
   slot: string;
   /** Centre. */
   at: [number, number, number];
   size: [number, number, number];
+  /** Of a prism: its convex side from the centre, as z and y, extruded along x. */
+  side?: [number, number][];
   /** Corner radius of a box. */
   round?: number;
   /** Diameter at the top of a cylinder relative to the bottom. */
