@@ -16,6 +16,7 @@ import { useEditor } from '../store/editor';
 import { CheckPanel } from './CheckPanel';
 import { KitchenPanel } from './KitchenPanel';
 import { PowerPanel } from './PowerPanel';
+import { SunPanel } from './SunPanel';
 import { TracePanel } from './TracePanel';
 import { useThumbnail } from './useThumbnail';
 
@@ -51,6 +52,13 @@ export function Catalogue() {
     return (
       <CataloguePanel title="Layout check">
         <CheckPanel />
+      </CataloguePanel>
+    );
+  }
+  if (panel === 'sun') {
+    return (
+      <CataloguePanel title="Sunlight">
+        <SunPanel />
       </CataloguePanel>
     );
   }

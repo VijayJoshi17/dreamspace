@@ -9,6 +9,7 @@ import {
   Plug,
   Ruler,
   Square,
+  Sun,
   Type,
 } from 'lucide-react';
 import { useEditor, type Tool } from '../store/editor';
@@ -26,6 +27,7 @@ const PANELS = [
   { name: 'doors', label: 'Doors', icon: DoorOpen },
   { name: 'windows', label: 'Windows', icon: Grid2x2 },
   { name: 'power', label: 'Electrical', icon: Plug },
+  { name: 'sun', label: 'Sun', icon: Sun },
   { name: 'trace', label: 'Trace', icon: ImageIcon },
   { name: 'check', label: 'Check', icon: ClipboardCheck },
 ] as const;

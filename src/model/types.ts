@@ -153,6 +153,15 @@ export const costsSchema = z.object({
   budget: z.number().min(0).max(1e12).optional(),
 });
 
+/** Where a home stands, for the sun. */
+export const siteSchema = z.object({
+  /** Degrees clockwise from the top of the plan. */
+  north: z.number().min(0).max(360),
+  /** Degrees, negative in the south. */
+  latitude: z.number().min(-66).max(66),
+  place: z.string().max(60).optional(),
+});
+
 export const homeSchema = z.object({
   version: z.literal(1),
   id,
@@ -161,6 +170,7 @@ export const homeSchema = z.object({
   floors: z.array(designSchema).min(1).max(20),
   roof: roofSchema.optional(),
   costs: costsSchema.optional(),
+  site: siteSchema.optional(),
   /** Shared by homes that are versions of each other: the id of the first one. */
   family: id.optional(),
 });
@@ -179,5 +189,6 @@ export type Design = z.infer<typeof designSchema>;
 export type Roof = z.infer<typeof roofSchema>;
 export type Slope = z.infer<typeof slopeSchema>;
 export type Costs = z.infer<typeof costsSchema>;
+export type Site = z.infer<typeof siteSchema>;
 export type Home = z.infer<typeof homeSchema>;
 export type Side = 'left' | 'right';

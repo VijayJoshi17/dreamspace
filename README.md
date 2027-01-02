@@ -51,6 +51,12 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - Ceilings, walls and gables follow it, and roof windows let the sun in
 - See how much of the floor is at least 2 m high, and what does not fit under the slope
 
+**Follow the sun**
+
+- Set north, a city and the month, and see when direct sun comes into every room
+- Watch where it falls on the floor through the day, on the plan and in 3D
+- Walls, balconies, the roof and the floors above keep the sun out as they would
+
 **Plan the electrics**
 
 - Sockets, switches, lights and smoke detectors where beds, desks, screens, worktops and appliances need them, with one click or by hand

@@ -8,6 +8,7 @@ import { footprint } from '../catalog/placing';
 import { bounds } from '../model/geometry';
 import { floorElevation, stairwells } from '../model/home';
 import { roofOf } from '../model/roof';
+import { DEFAULT_SITE, formatHour } from '../model/sun';
 import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
@@ -16,7 +17,7 @@ import { CloseUp } from '../ui/CloseUp';
 import { MiniMap } from '../ui/MiniMap';
 import { MouseLook } from '../ui/MouseLook';
 import { WalkPad } from '../ui/WalkPad';
-import { daylight, formatHour, type Daylight } from './daylight';
+import { daylight, type Daylight } from './daylight';
 import { Items, PlacementSurface } from './Items';
 import { Lamps, Lighting } from './Lighting';
 import { Roof } from './Roof';
@@ -88,7 +89,9 @@ export function SceneView() {
   const setExterior = useEditor((s) => s.setExterior);
   const walking = useWalk((s) => s.walker !== null);
   const invalidate = useRef<(() => void) | null>(null);
-  const light = useMemo(() => daylight(hour), [hour]);
+  const month = useEditor((s) => s.month);
+  const site = useDesign((s) => s.home.site ?? DEFAULT_SITE);
+  const light = useMemo(() => daylight(hour, month, site), [hour, month, site]);
   const [frame, setFrame] = useState(0);
   const extent = useExtent(design);
   const homeId = useDesign((s) => s.home.id);
@@ -154,7 +157,7 @@ export function SceneView() {
           <Footprints size={16} />
           {walking ? 'Leave' : 'Walk'}
         </button>
-        <label className="time" title="Time of day. North is up on the plan.">
+        <label className="time" title="Time of day. Set the month and north under Sun.">
           <Sun size={16} />
           <input
             type="range"

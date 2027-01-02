@@ -25,7 +25,8 @@ export type Tool =
   | { type: 'item'; item: Item };
 
 /** The catalogue shown beside the tools. */
-export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen' | 'power';
+export type PanelName =
+  'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen' | 'power' | 'sun';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -47,6 +48,8 @@ interface EditorStore {
   exterior: boolean;
   /** Time of day in the 3D view, in hours. */
   hour: number;
+  /** Month of the year for the sun, from 0. */
+  month: number;
   /** Rooms where someone used the switch. Elsewhere lamps go on when it gets dark. */
   lights: Record<string, boolean>;
   units: Units;
@@ -74,6 +77,7 @@ interface EditorStore {
   setCutaway: (cutaway: boolean) => void;
   setExterior: (exterior: boolean) => void;
   setHour: (hour: number) => void;
+  setMonth: (month: number) => void;
   setLight: (room: string, on: boolean) => void;
   setLengths: (lengths: boolean) => void;
   setUnits: (units: Units) => void;
@@ -98,6 +102,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   cutaway: true,
   exterior: false,
   hour: 14,
+  month: 3,
   lights: {},
   units: savedUnits(),
   lengths: false,
@@ -117,6 +122,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setExterior: (exterior) => set({ exterior, selection: null }),
   // Another time of day is a fresh start for all lamps.
   setHour: (hour) => set({ hour, lights: {} }),
+  setMonth: (month) => set({ month, lights: {} }),
   setLight: (room, on) => set({ lights: { ...get().lights, [room]: on } }),
   setLengths: (lengths) => set({ lengths }),
   setUnits: (units) => {

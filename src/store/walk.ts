@@ -5,6 +5,7 @@ import { doorsNear, standAt, startWalk, walk, type Walker } from '../catalog/wal
 import { footprint } from '../catalog/placing';
 import { add, contains, distance, dot, labelPoint, rotate, scale, sub } from '../model/geometry';
 import { floorElevation } from '../model/home';
+import { DEFAULT_SITE, sunAt } from '../model/sun';
 import { roomShapes } from '../model/topology';
 import type { Point } from '../model/types';
 import { useDesign } from './design';
@@ -228,11 +229,12 @@ export function inspect(id: string, aspect: number) {
 /** Turns the lights in a room on or off. */
 export function flipSwitch(id: string) {
   const { design } = useDesign.getState();
-  const { lights, hour, setLight } = useEditor.getState();
+  const { lights, hour, month, setLight } = useEditor.getState();
+  const site = useDesign.getState().home.site ?? DEFAULT_SITE;
   const item = design.items[id];
   const room = item && roomShapes(design).find(({ outer }) => contains(outer, item))?.room.id;
   if (!room) return;
-  const dark = hour < 7 || hour > 17.5;
+  const dark = sunAt(site, month, hour).height < 0.1;
   setLight(room, !(lights[room] ?? dark));
 }
 

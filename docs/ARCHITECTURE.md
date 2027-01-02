@@ -83,6 +83,13 @@ each kind of room and piece of furniture needs, reports what is missing and adds
 Its amounts are common recommendations, not the rules of any country, and its notes
 stay out of the layout check. Running it twice adds nothing.
 
+### Sunlight: one sun for the plan and the 3D view
+
+`model/sun.ts` knows where the sun is for a place, month and time, and both the 3D
+light and the plan ask it. For the hours in each room it looks from spots on every
+pane towards the sun every ten minutes, and tests the walls and the roof of the
+home in between. Times are by the sun, because clock time would need time zones.
+
 ### Curved walls: straight pieces that act as one
 
 A curve is stored as straight walls on one arc that share a `curve` id, so rooms,
