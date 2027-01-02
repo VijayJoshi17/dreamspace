@@ -11,6 +11,8 @@ interface Row {
 /** Answers for Supabase, with one account that several browsers can share. */
 async function serve(context: BrowserContext, rows: Map<string, Row>) {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  // A build with the settings of the real project must not reach it from here.
+  await context.route(/supabase\.co/, (route) => route.abort());
   await context.route('http://localhost:54321/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -79,7 +81,8 @@ test('sign in by email and find a home on another device', async ({ browser }) =
   await page.keyboard.press('Enter');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await signIn(page);
-  await expect(page.getByText('Saved online')).toBeVisible();
+  // The whole app starts again first, with its 3D view, which is slow without a graphics card.
+  await expect(page.getByText('Saved online')).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL(/\/$/);
 
   const phone = await browser.newContext();
