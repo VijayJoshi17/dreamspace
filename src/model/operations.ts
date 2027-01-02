@@ -1,4 +1,5 @@
-import { add, clamp, cross, distance, lerp, project, sub, unit } from './geometry';
+import { add, clamp, cross, distance, lerp, project, scale, sub, unit } from './geometry';
+import { mostBend, runOf, runs, shapeRun, wholeWalls, type Run } from './curve';
 import { roomShapes, topology } from './topology';
 import type { Design, Finish, Opening, Point, Room, Side, Wall, Note } from './types';
 
@@ -227,6 +228,14 @@ function tidy(draft: Design) {
     if (!splitAtPoint() && !splitAtCrossing()) break;
   }
 
+  // A wall that meets a curve may leave a piece too short for its corners.
+  for (const run of wholeWalls(draft)) {
+    const chords = run.pieces.map((p) => p.chord);
+    const short = Math.min(chords[0]!, chords.at(-1)!);
+    if (run.bend === 0 || short >= 0.15 || short > 0.6 * Math.max(...chords)) continue;
+    shapeRun(draft, run, run.bend, newId);
+  }
+
   settleOpenings(draft);
   updateRooms(draft);
 }
@@ -284,8 +293,20 @@ export function movePoints(design: Design, moves: Record<string, Point>): Design
     for (const [id, p] of Object.entries(moves)) {
       if (draft.points[id]) draft.points[id] = { x: p.x, y: p.y };
     }
+    for (const run of wholeWalls(design)) {
+      const [a, b] = [run.walls[0]!.a, run.walls.at(-1)!.b];
+      if (run.walls.length === 1 || !(a in moves || b in moves)) continue;
+      const shift = sub(draft.points[a]!, run.a);
+      if (distance(shift, sub(draft.points[b]!, run.b)) < 1e-9) {
+        for (const w of run.walls.slice(1)) draft.points[w.a] = add(draft.points[w.a]!, shift);
+      } else {
+        const grown = distance(draft.points[a]!, draft.points[b]!) / distance(run.a, run.b);
+        reshape(draft, run, run.bend * grown);
+      }
+    }
     for (const o of Object.values(draft.openings)) {
-      const wall = draft.walls[o.wall]!;
+      const wall = draft.walls[o.wall];
+      if (!wall || wall.curve) continue;
       // Sliding a whole wall carries its openings along.
       if (!(wall.a in moves) || wall.b in moves) continue;
       const world = alongWall(design, wall, o.at);
@@ -297,19 +318,41 @@ export function movePoints(design: Design, moves: Record<string, Point>): Design
 }
 
 export function moveWall(design: Design, wallId: string, delta: Point): Design {
-  const wall = design.walls[wallId];
-  if (!wall) return design;
+  const run = runOf(design, wallId);
+  if (!run) return design;
   return movePoints(design, {
-    [wall.a]: add(design.points[wall.a]!, delta),
-    [wall.b]: add(design.points[wall.b]!, delta),
+    [run.walls[0]!.a]: add(run.a, delta),
+    [run.walls.at(-1)!.b]: add(run.b, delta),
+  });
+}
+
+/** Gives a run another shape, leaving out openings when they no longer fit. */
+function reshape(draft: Design, run: Run, bend: number) {
+  if (shapeRun(draft, run, bend, newId)) return;
+  const ids = new Set(run.walls.map((w) => w.id));
+  for (const o of Object.values(draft.openings)) if (ids.has(o.wall)) delete draft.openings[o.id];
+  if (!shapeRun(draft, run, bend, newId)) shapeRun(draft, run, 0, newId);
+}
+
+/**
+ * Bends a wall until its middle is this far from the straight line between its
+ * ends, to the left of its direction when positive. At 0 it is straight.
+ */
+export function bendWall(design: Design, wallId: string, bend: number): Design {
+  const run = runOf(design, wallId);
+  if (!run || Math.abs(run.bend - clamp(bend, -mostBend(run), mostBend(run))) < 1e-4) return design;
+  return edit(design, (draft) => {
+    // Doors and windows are not lost to a shape that has no place for them.
+    if (shapeRun(draft, run, bend, newId)) tidy(draft);
   });
 }
 
 /** Changes a wall's length by moving its end point along its direction. */
 export function setWallLength(design: Design, wallId: string, length: number): Design {
-  const wall = design.walls[wallId];
-  if (!wall || length < 0.1) return design;
-  return movePoints(design, { [wall.b]: alongWall(design, wall, length) });
+  const run = runOf(design, wallId);
+  if (!run || length < 0.1) return design;
+  const end = add(run.a, scale(unit(sub(run.b, run.a)), length));
+  return movePoints(design, { [run.walls.at(-1)!.b]: end });
 }
 
 export function updateWall(
@@ -318,10 +361,13 @@ export function updateWall(
   change: Partial<Omit<Wall, 'id' | 'a' | 'b'>>,
 ): Design {
   return edit(design, (draft) => {
-    const wall = draft.walls[wallId];
-    if (!wall) return;
-    draft.walls[wallId] = { ...wall, ...change };
-    settleOpenings(draft);
+    const run = runOf(design, wallId);
+    if (!run) return;
+    for (const wall of run.walls) draft.walls[wall.id] = { ...wall, ...change };
+    if (run.walls.length > 1 && change.thickness !== undefined) {
+      reshape(draft, runOf(draft, wallId)!, run.bend);
+      tidy(draft);
+    } else settleOpenings(draft);
   });
 }
 
@@ -353,11 +399,11 @@ export function setRoomWalls(design: Design, roomId: string, finish: Finish): De
 
 export function removeWall(design: Design, wallId: string): Design {
   return edit(design, (draft) => {
-    const wall = draft.walls[wallId];
-    if (!wall) return;
-    delete draft.walls[wallId];
-    joinStraight(draft, wall.a);
-    joinStraight(draft, wall.b);
+    const run = runOf(design, wallId);
+    if (!run) return;
+    for (const wall of run.walls) delete draft.walls[wall.id];
+    joinStraight(draft, run.walls[0]!.a);
+    joinStraight(draft, run.walls.at(-1)!.b);
     tidy(draft);
   });
 }
@@ -365,7 +411,8 @@ export function removeWall(design: Design, wallId: string): Design {
 export function removePoint(design: Design, pointId: string): Design {
   return edit(design, (draft) => {
     for (const w of Object.values(draft.walls)) {
-      if (w.a === pointId || w.b === pointId) delete draft.walls[w.id];
+      if (w.a !== pointId && w.b !== pointId) continue;
+      for (const piece of runs(design).get(w.id)!.walls) delete draft.walls[piece.id];
     }
     tidy(draft);
   });
@@ -376,6 +423,7 @@ function joinStraight(draft: Design, pointId: string) {
   const attached = Object.values(draft.walls).filter((w) => w.a === pointId || w.b === pointId);
   if (attached.length !== 2) return;
   const [first, second] = attached as [Wall, Wall];
+  if (first.curve || second.curve) return;
   const start = first.a === pointId ? first.b : first.a;
   const end = second.a === pointId ? second.b : second.a;
   const d = unit(sub(draft.points[pointId]!, draft.points[start]!));
@@ -489,6 +537,8 @@ export function updateOpening(
   if (!wall) return design;
   next.sill = clamp(next.sill, 0, wall.height - 0.3);
   next.height = clamp(next.height, 0.3, wall.height - next.sill);
+  const from = design.walls[current.wall];
+  if (wall.curve || from?.curve) return placeInCurve(design, next);
   const at = fitOpening(design, wall, next.width, next.at, id);
   if (at === null) return design;
   return edit(design, (draft) => {
@@ -496,9 +546,35 @@ export function updateOpening(
   });
 }
 
+/** Divides curves again so that an opening gets a flat piece of its own. */
+function placeInCurve(design: Design, opening: Opening): Design {
+  const before = design.openings[opening.id];
+  const run = runOf(design, opening.wall)!;
+  const left = before && runOf(design, before.wall);
+  let fits = true;
+  const next = edit(design, (draft) => {
+    draft.openings[opening.id] = opening;
+    if (left && left !== run && left.walls.length > 1) shapeRun(draft, left, left.bend, newId);
+    if (run.walls.length > 1) fits = shapeRun(draft, run, run.bend, newId, opening.id);
+    else {
+      const wall = run.walls[0]!;
+      const at = fitOpening(draft, wall, opening.width, opening.at, opening.id);
+      fits = at !== null;
+      if (at !== null) draft.openings[opening.id] = { ...opening, at };
+    }
+    if (fits) tidy(draft);
+  });
+  return fits ? next : design;
+}
+
 export function addOpening(design: Design, opening: Opening): Design {
   const wall = design.walls[opening.wall];
   if (!wall) return design;
+  if (wall.curve) {
+    const sill = Math.min(opening.sill, wall.height - 0.3);
+    const height = Math.min(opening.height, wall.height - sill);
+    return placeInCurve(design, { ...opening, sill, height });
+  }
   const at = fitOpening(design, wall, opening.width, opening.at);
   if (at === null) return design;
   const sill = Math.min(opening.sill, wall.height - 0.3);
@@ -514,7 +590,13 @@ export function addOpening(design: Design, opening: Opening): Design {
 
 export function remove(design: Design, table: 'openings' | 'items' | 'notes', id: string): Design {
   return edit(design, (draft) => {
+    const wall = table === 'openings' ? design.openings[id]?.wall : undefined;
     delete draft[table][id];
+    const run = wall && design.walls[wall]?.curve ? runOf(design, wall) : undefined;
+    if (!run || run.walls.length === 1) return;
+    // The flat piece it was in becomes round again.
+    shapeRun(draft, run, run.bend, newId);
+    tidy(draft);
   });
 }
 

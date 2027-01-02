@@ -738,6 +738,10 @@ input {
   stroke-width: 1.5;
 }
 
+.plan-turn .reach {
+  opacity: 0;
+}
+
 .plan-turn circle {
   fill: #fff;
   stroke: var(--accent);

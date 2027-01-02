@@ -15,18 +15,31 @@ export const WALL_RIM = 2;
 export class Builder {
   private groups: { positions: number[]; normals: number[]; uvs: number[] }[] = [];
 
-  triangle(material: number, corners: Vector3[], uvs: [number, number][], normal: Vector3) {
+  triangle(
+    material: number,
+    corners: Vector3[],
+    uvs: [number, number][],
+    normal: Vector3,
+    /** The direction to light each corner from, for surfaces that look round. */
+    smooth?: Vector3[],
+  ) {
     const group = (this.groups[material] ??= { positions: [], normals: [], uvs: [] });
     const [a, b, c] = corners as [Vector3, Vector3, Vector3];
     const facing = b.clone().sub(a).cross(c.clone().sub(a)).dot(normal) >= 0;
     for (const i of facing ? [0, 1, 2] : [0, 2, 1]) {
       group.positions.push(...corners[i]!.toArray());
-      group.normals.push(...normal.toArray());
+      group.normals.push(...(smooth?.[i] ?? normal).toArray());
       group.uvs.push(...uvs[i]!);
     }
   }
 
-  quad(material: number, corners: Vector3[], uvs: [number, number][], normal: Vector3) {
+  quad(
+    material: number,
+    corners: Vector3[],
+    uvs: [number, number][],
+    normal: Vector3,
+    smooth?: Vector3[],
+  ) {
     for (const [i, j, k] of [
       [0, 1, 2],
       [0, 2, 3],
@@ -36,6 +49,7 @@ export class Builder {
         [corners[i]!, corners[j]!, corners[k]!],
         [uvs[i]!, uvs[j]!, uvs[k]!],
         normal,
+        smooth && [smooth[i]!, smooth[j]!, smooth[k]!],
       );
     }
   }
@@ -118,6 +132,8 @@ export function wallGeometry(
   ends: [boolean, boolean] = [true, true],
   /** Where the roof cuts it off: pairs of distance and height along a line. */
   cut?: (from: Point, to: Point) => [number, number][],
+  /** For a piece of a curve: how far it turns at each end, and where it starts along it. */
+  curve?: { turns: [number, number]; from: number },
 ): BufferGeometry {
   const builder = new Builder();
   const d = unit(sub(b, a));
@@ -173,6 +189,14 @@ export function wallGeometry(
       ...(cut ? edges[material]!.slice(1, -1).map(([s]) => s) : []),
       along(end),
     ].sort((p, q) => p - q);
+    const shift = curve?.from ?? 0;
+    const [first, final] = [along(start), along(end)];
+    const light = (s: number) => {
+      const [p, q] = curve!.turns;
+      const angle = p + ((q - p) * (s - first)) / Math.max(1e-6, final - first);
+      return normal.clone().applyAxisAngle(new Vector3(0, -1, 0), angle);
+    };
+    const round = curve && (curve.turns[0] !== 0 || curve.turns[1] !== 0);
     for (let i = 1; i < stops.length; i++) {
       for (let j = 1; j < levels.length; j++) {
         const [s0, s1] = [stops[i - 1]!, stops[i]!];
@@ -196,8 +220,9 @@ export function wallGeometry(
             builder.triangle(
               material,
               corners.map((c) => at(on(c.x, n), c.y)),
-              corners.map((c) => [c.x, c.y]),
+              corners.map((c) => [c.x + shift, c.y]),
               normal,
+              round ? corners.map((c) => light(c.x)) : undefined,
             );
           }
           continue;
@@ -206,12 +231,13 @@ export function wallGeometry(
           material,
           [at(on(s0, n), y0), at(on(s1, n), y0), at(on(s1, n), y1), at(on(s0, n), y1)],
           [
-            [s0, y0],
-            [s1, y0],
-            [s1, y1],
-            [s0, y1],
+            [s0 + shift, y0],
+            [s1 + shift, y0],
+            [s1 + shift, y1],
+            [s0 + shift, y1],
           ],
           normal,
+          round ? [light(s0), light(s1), light(s1), light(s0)] : undefined,
         );
       }
     }

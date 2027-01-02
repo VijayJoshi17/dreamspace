@@ -1,4 +1,5 @@
 import { atticOf } from '../model/attic';
+import { arc, runOf } from '../model/curve';
 import {
   add,
   bounds,
@@ -86,11 +87,17 @@ function backToWall(
     const b = design.points[wall.b]!;
     const hit = project(p, a, b);
     if (hit.t === 0 || hit.t === 1) continue;
-    const left = leftOf(unit(sub(b, a)));
-    const normal = dot(sub(p, a), left) >= 0 ? left : scale(left, -1);
-    const gap = hit.distance - wall.thickness / 2 - item.depth / 2;
+    const run = runOf(design, wall.id)!;
+    const curve = arc(run.a, run.b, run.bend);
+    const left = curve ? unit(sub(curve.centre, hit.point)) : leftOf(unit(sub(b, a)));
+    const normal = dot(sub(p, hit.point), left) >= 0 ? left : scale(left, -1);
+    // On the inside of a curve, its back corners touch the wall first.
+    const hollow = curve && normal === left;
+    const inner = hollow ? curve.radius - wall.thickness / 2 : Infinity;
+    const off = hollow ? inner - Math.sqrt(Math.max(0, inner ** 2 - (item.width / 2) ** 2)) : 0;
+    const gap = hit.distance - wall.thickness / 2 - item.depth / 2 - off;
     if (gap > reach || (best && gap >= best.gap)) continue;
-    best = { gap, surface: add(hit.point, scale(normal, wall.thickness / 2)), normal };
+    best = { gap, surface: add(hit.point, scale(normal, wall.thickness / 2 + off)), normal };
   }
   if (!best) return null;
 

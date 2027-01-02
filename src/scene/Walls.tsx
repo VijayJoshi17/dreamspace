@@ -1,8 +1,9 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group } from 'three';
+import { leadWall, runOf, type Run } from '../model/curve';
 import { atticOf, profile } from '../model/attic';
-import { distance, dot, leftOf, lerp, sub } from '../model/geometry';
+import { cross, distance, dot, leftOf, lerp, sub } from '../model/geometry';
 import { SLAB } from '../model/home';
 import { LIFT } from '../model/roof';
 import { topology, type WallOutline } from '../model/topology';
@@ -99,9 +100,12 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
           y + more,
         ])
     : undefined;
+  const run = runOf(design, wall.id)!;
+  const curve = wall.curve ? curveOf(design, run, wall) : undefined;
   const geometry = useGeometry(
-    () => wallGeometry(a, b, outline, wall.height, openings, [endA, endB], cut),
+    () => wallGeometry(a, b, outline, wall.height, openings, [endA, endB], cut, curve),
     [
+      JSON.stringify(curve),
       a,
       b,
       JSON.stringify(outline),
@@ -134,7 +138,7 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
     const material = e.face?.materialIndex;
     select({
       kind: 'wall',
-      id: wall.id,
+      id: leadWall(design, wall.id),
       side: material === WALL_LEFT ? 'left' : material === WALL_RIGHT ? 'right' : undefined,
     });
   };
@@ -151,7 +155,7 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
 
   const rim = materialFor(RIM);
   const rims = [rim, rim, rim];
-  const selected = selection?.kind === 'wall' && selection.id === wall.id;
+  const selected = selection?.kind === 'wall' && selection.id === wall.id && run.walls[0] === wall;
   const side = selected ? selection.side : undefined;
   return (
     <>
@@ -177,31 +181,50 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
         (['left', 'right'] as const)
           .filter((s) => side === undefined || s === side)
           .map((s) => {
-            const [p, q] =
-              s === 'left' ? [outline.aLeft, outline.bLeft] : [outline.aRight, outline.bRight];
+            // One line around a whole curve, drawn by its first piece.
+            const { outlines } = topology(design);
+            const faces = run.walls.map((w): [Point, Point] => {
+              const o = outlines[w.id]!;
+              return s === 'left' ? [o.aLeft, o.bLeft] : [o.aRight, o.bRight];
+            });
+            const bottom = [faces[0]![0], ...faces.map(([, q]) => q)];
+            const top = faces.flatMap(([p, q]) =>
+              (
+                cut?.(p, q, 0) ?? [
+                  [0, wall.height],
+                  [distance(p, q), wall.height],
+                ]
+              ).map(([along, y]): [number, number, number] => {
+                const c = lerp(p, q, along! / Math.max(distance(p, q), 1e-6));
+                return [c.x, y!, c.y];
+              }),
+            );
             return (
               <Outline
                 key={s}
                 points={[
-                  [p.x, 0, p.y],
-                  [q.x, 0, q.y],
-                  ...(
-                    cut?.(p, q, 0) ?? [
-                      [0, wall.height],
-                      [distance(p, q), wall.height],
-                    ]
-                  )
-                    .map(([s, y]): [number, number, number] => {
-                      const c = lerp(p, q, s! / Math.max(distance(p, q), 1e-6));
-                      return [c.x, y!, c.y];
-                    })
-                    .reverse(),
+                  ...bottom.map((p): [number, number, number] => [p.x, 0, p.y]),
+                  ...top.reverse(),
                 ]}
               />
             );
           })}
     </>
   );
+}
+
+/** How a piece of a curve continues at both ends. Flat pieces with an opening stay flat. */
+function curveOf(design: Design, run: Run, wall: Wall) {
+  const i = run.walls.indexOf(wall);
+  const direction = (w: Wall) => sub(design.points[w.b]!, design.points[w.a]!);
+  const isFlat = (w: Wall) => Object.values(design.openings).some((o) => o.wall === w.id);
+  const turn = (other: Wall | undefined) => {
+    if (!other || isFlat(wall) || isFlat(other)) return 0;
+    const [d, e] = [direction(wall), direction(other)];
+    return Math.atan2(cross(d, e), dot(d, e)) / 2;
+  };
+  const turns: [number, number] = [turn(run.walls[i - 1]), turn(run.walls[i + 1])];
+  return { turns, from: run.pieces[i]!.from };
 }
 
 const RIM = { material: 'paint', color: '#e4e2dc' };

@@ -10,6 +10,7 @@ import {
   sub,
   unit,
 } from './geometry';
+import { joints, runOf } from './curve';
 import type { Design, Point } from './types';
 
 export const GRID = 0.05;
@@ -39,11 +40,15 @@ export function snapPoint(
   p: Point,
   { tolerance, from, exclude = [] }: SnapOptions,
 ): Snap {
+  const between = joints(design);
   const corners = Object.entries(design.points)
-    .filter(([id]) => !exclude.includes(id))
+    .filter(([id]) => !exclude.includes(id) && !between.has(id))
     .map(([, q]) => q);
   const walls = Object.values(design.walls)
-    .filter((w) => !exclude.includes(w.a) && !exclude.includes(w.b))
+    .filter((w) => {
+      const run = runOf(design, w.id)!;
+      return ![run.walls[0]!.a, run.walls.at(-1)!.b].some((end) => exclude.includes(end));
+    })
     .map((w) => [design.points[w.a]!, design.points[w.b]!] as const);
 
   const corner = nearest(corners, p, tolerance);
@@ -101,12 +106,13 @@ export function snapWallShift(
   delta: Point,
   tolerance: number,
 ): Point {
-  const wall = design.walls[wallId]!;
-  const a = design.points[wall.a]!;
-  const normal = leftOf(unit(sub(design.points[wall.b]!, a)));
+  const { a, b, walls } = runOf(design, wallId)!;
+  const own = new Set(walls.flatMap((w) => [w.a, w.b]));
+  const between = joints(design);
+  const normal = leftOf(unit(sub(b, a)));
   const wanted = dot(delta, normal);
   const offsets = Object.entries(design.points)
-    .filter(([id]) => id !== wall.a && id !== wall.b)
+    .filter(([id]) => !own.has(id) && !between.has(id))
     .map(([, p]) => dot(sub(p, a), normal));
   const aligned = closest(offsets, (o) => Math.abs(o - wanted), tolerance);
   return scale(normal, aligned ?? toGrid(wanted));

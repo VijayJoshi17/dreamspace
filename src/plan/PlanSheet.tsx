@@ -3,8 +3,8 @@ import { isElectrical } from '../catalog/electrical';
 import { itemType } from '../catalog/furniture';
 import { finishColor, lighten } from '../catalog/materials';
 import { footprint } from '../catalog/placing';
-import { bounds, distance, labelPoint } from '../model/geometry';
-import { wallLength } from '../model/operations';
+import { add, bounds, distance, labelPoint, leftOf, scale, sub, unit } from '../model/geometry';
+import { wholeWalls } from '../model/curve';
 import { floorArea, roomShapes, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, type Units } from '../model/units';
@@ -116,8 +116,8 @@ export function PlanSheet({ design, units, width, height, electrical = false }: 
         );
       })}
       <g className="dimension halo">
-        {Object.values(design.walls).map((w) => {
-          const [a, b] = [design.points[w.a]!, design.points[w.b]!];
+        {wholeWalls(design).map(({ walls, a, b, bend, length }) => {
+          const w = walls[0]!;
           if (distance(a, b) < 0.6) return null;
           return (
             <Length
@@ -125,7 +125,8 @@ export function PlanSheet({ design, units, width, height, electrical = false }: 
               a={a}
               b={b}
               gap={w.thickness / 2 + 0.12}
-              text={formatLength(wallLength(design, w), units)}
+              bend={bend}
+              text={formatLength(length, units)}
             />
           );
         })}
@@ -166,7 +167,10 @@ export function PlanSheet({ design, units, width, height, electrical = false }: 
 }
 
 /** A length written along a line, readable from below or from the right. */
-function Length({ a, b, gap, text }: { a: Point; b: Point; gap: number; text: string }) {
+function Length(props: { a: Point; b: Point; gap: number; text: string; bend?: number }) {
+  const { gap, text, bend = 0 } = props;
+  const out = scale(leftOf(unit(sub(props.b, props.a))), bend);
+  const [a, b] = [add(props.a, out), add(props.b, out)];
   let angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
   if (angle > 89.9 || angle <= -90.1) angle += 180;
   return (

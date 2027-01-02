@@ -51,9 +51,14 @@ export function moveRoom(design: Design, id: string, delta: Point): Design {
       const wall = draft.walls[wallId]!;
       draft.walls[wallId] = { ...wall, a: point(wall.a), b: point(wall.b) };
     }
+    const curves = new Map<string, string>();
     for (const wallId of shared) {
       const wall = draft.walls[wallId]!;
       const copy = { ...wall, id: newId(), a: point(wall.a), b: point(wall.b) };
+      if (wall.curve) {
+        if (!curves.has(wall.curve)) curves.set(wall.curve, newId());
+        copy.curve = curves.get(wall.curve);
+      }
       draft.walls[copy.id] = copy;
     }
     for (const room of Object.values(draft.rooms)) {

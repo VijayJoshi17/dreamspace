@@ -9,6 +9,7 @@ import {
   removeWall,
   setNote,
 } from '../model/operations';
+import { wholeWalls } from '../model/curve';
 import { contains, labelPoint } from '../model/geometry';
 import { GRID } from '../model/snap';
 import { floorArea, roomShapes } from '../model/topology';
@@ -100,7 +101,10 @@ export function selectNext(step: 1 | -1) {
   const { design } = useDesign.getState();
   const { selection, setTool, select } = useEditor.getState();
   const all = (['room', 'item', 'opening', 'wall', 'note'] as const).flatMap((kind) =>
-    Object.keys(design[TABLE[kind]]).map((id) => ({ kind, id })),
+    (kind === 'wall'
+      ? wholeWalls(design).map(({ walls }) => walls[0]!.id)
+      : Object.keys(design[TABLE[kind]])
+    ).map((id) => ({ kind, id })),
   );
   if (all.length === 0) return;
   const current = selection?.kind === 'items' ? selection.ids[0] : selection?.id;

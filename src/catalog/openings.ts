@@ -1,5 +1,5 @@
 import { leftOf, dot, project, sub } from '../model/geometry';
-import { fitOpening, newId, wallLength } from '../model/operations';
+import { addOpening, fitOpening, newId, wallLength } from '../model/operations';
 import type { Design, Opening, Point } from '../model/types';
 
 export interface OpeningPreset {
@@ -83,11 +83,11 @@ export function openingAt(
   const near = wallNear(design, p, reach);
   if (!near) return null;
   const { wall } = near;
-  const at = fitOpening(design, wall, preset.width, near.at);
+  const at = wall.curve ? near.at : fitOpening(design, wall, preset.width, near.at);
   if (at === null) return null;
   const a = design.points[wall.a]!;
   const onLeft = dot(sub(p, a), leftOf(sub(design.points[wall.b]!, a))) > 0;
-  return {
+  const opening: Opening = {
     id: newId(),
     wall: wall.id,
     kind: preset.kind,
@@ -100,4 +100,6 @@ export function openingAt(
     swing: onLeft ? 'left' : 'right',
     frame: { material: 'paint', color: '#fbfaf7' },
   };
+  // The curve would get a flat piece for it, if there is room for one.
+  return wall.curve && addOpening(design, opening) === design ? null : opening;
 }

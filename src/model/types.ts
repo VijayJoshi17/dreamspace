@@ -23,6 +23,8 @@ export const wallSchema = z.object({
   thickness: size,
   left: finishSchema,
   right: finishSchema,
+  /** Shared by the straight pieces that together make a curved wall. */
+  curve: id.optional(),
 });
 
 export const openingSchema = z.object({
