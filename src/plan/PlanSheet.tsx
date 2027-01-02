@@ -21,7 +21,7 @@ const MUTED = '#5a6a73';
 const MARGIN = 0.7;
 
 // Everything a drawing needs when it leaves the app, with lines in metres.
-const STYLE = `
+export const STYLE = `
 text { font-family: 'Instrument Sans Variable', 'Instrument Sans', Helvetica, Arial, sans-serif; fill: ${INK}; text-anchor: middle; dominant-baseline: central }
 .plan-item { stroke: ${MUTED}; stroke-width: .012 }
 .plan-item .footprint { fill: none; stroke: none }
@@ -189,7 +189,7 @@ export function PlanSheet({
 }
 
 /** A length written along a line, readable from below or from the right. */
-function Length(props: { a: Point; b: Point; gap: number; text: string; bend?: number }) {
+export function Length(props: { a: Point; b: Point; gap: number; text: string; bend?: number }) {
   const { gap, text, bend = 0 } = props;
   const out = scale(leftOf(unit(sub(props.b, props.a))), bend);
   const [a, b] = [add(props.a, out), add(props.b, out)];

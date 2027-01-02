@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { extras, summarise } from '../catalog/compare';
 import type { Design, Home } from '../model/types';
-import { familyOf } from '../model/versions';
+import { familyOf, inOrder } from '../model/versions';
 import { formatArea } from '../model/units';
 import { planSvg } from '../plan/exportPlan';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
 import { openSaved, refreshHomes, tryVersion, useProjects } from '../store/projects';
+import { BuildingWork } from './BuildingWork';
+import { Drawing } from './Drawing';
 import { Dialog } from './Dialog';
 
 /** Two homes, or two versions of one, next to each other. */
@@ -26,6 +28,8 @@ function Content() {
   const setDialog = useEditor((s) => s.setDialog);
   const [chosen, choose] = useState<[string | null, string | null]>([null, null]);
   const [level, setLevel] = useState(0);
+  const [building, setBuilding] = useState(false);
+  const [swapped, setSwapped] = useState(false);
   useEffect(() => void refreshHomes(), []);
 
   const others = saved.filter((h) => h.id !== current.id).map((h) => h.home);
@@ -59,9 +63,22 @@ function Content() {
   }
   const floors = Math.max(left.floors.length, right.floors.length);
   const shown = Math.min(level, floors - 1);
+  const order = inOrder(left, right);
+  const [before, after] = swapped ? [order[1], order[0]] : order;
   return (
     <>
-      {floors > 1 && (
+      <div className="segmented levels" role="group" aria-label="What to compare">
+        <button type="button" aria-pressed={!building} onClick={() => setBuilding(false)}>
+          Side by side
+        </button>
+        <button type="button" aria-pressed={building} onClick={() => setBuilding(true)}>
+          Building work
+        </button>
+      </div>
+      {building && (
+        <BuildingWork before={before} after={after} onSwap={() => setSwapped(!swapped)} />
+      )}
+      {!building && floors > 1 && (
         <div className="segmented levels" role="group" aria-label="Floor to compare">
           {Array.from({ length: floors }, (_, i) => (
             <button key={i} type="button" aria-pressed={i === shown} onClick={() => setLevel(i)}>
@@ -70,25 +87,27 @@ function Content() {
           ))}
         </div>
       )}
-      <div className="compare">
-        {([left, right] as const).map((home, n) => (
-          <Side
-            key={n}
-            home={home}
-            other={n === 0 ? right : left}
-            homes={homes}
-            floor={home.floors[shown]}
-            label={n === 0 ? 'First home' : 'Second home'}
-            isCurrent={home.id === current.id}
-            onChoose={(id) => choose(n === 0 ? [id, right.id] : [left.id, id])}
-            onOpen={() => {
-              const entry = saved.find((s) => s.id === home.id);
-              setDialog(null);
-              if (entry) void openSaved(entry);
-            }}
-          />
-        ))}
-      </div>
+      {!building && (
+        <div className="compare">
+          {([left, right] as const).map((home, n) => (
+            <Side
+              key={n}
+              home={home}
+              other={n === 0 ? right : left}
+              homes={homes}
+              floor={home.floors[shown]}
+              label={n === 0 ? 'First home' : 'Second home'}
+              isCurrent={home.id === current.id}
+              onChoose={(id) => choose(n === 0 ? [id, right.id] : [left.id, id])}
+              onOpen={() => {
+                const entry = saved.find((s) => s.id === home.id);
+                setDialog(null);
+                if (entry) void openSaved(entry);
+              }}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -155,26 +174,6 @@ function Side(props: {
 
 function Plan({ floor, name }: { floor: Design | undefined; name: string }) {
   const units = useEditor((s) => s.units);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    // As a picture of its own, so that its styles stay out of the app.
-    const timer = setTimeout(() => {
-      try {
-        const svg = floor ? planSvg(floor, units) : '';
-        setSrc(svg && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-      } catch {
-        setSrc('');
-      }
-    });
-    return () => clearTimeout(timer);
-  }, [floor, units]);
-  return (
-    <div className="sheet">
-      {src ? (
-        <img src={src} alt={`Plan of ${name}`} />
-      ) : (
-        src === '' && <p className="hint">Nothing on this floor</p>
-      )}
-    </div>
-  );
+  const draw = useCallback(() => (floor ? planSvg(floor, units) : ''), [floor, units]);
+  return <Drawing draw={draw} alt={`Plan of ${name}`} empty="Nothing on this floor" />;
 }

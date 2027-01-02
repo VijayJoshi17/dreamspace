@@ -25,6 +25,7 @@ source confirmed it; a dash means it was not confirmed, not that it is missing.
 | Electrical plan that follows the furniture  | –                | –              | –              | –             | Yes                 |
 | Hours of sun in each room                   | –                | –              | –              | –             | Yes                 |
 | Garden with terraces, paths and hedges      | –                | –              | –              | –             | Yes                 |
+| Building work between two versions          | –                | –              | –              | –             | Yes                 |
 | Versions side by side                       | –                | –              | –              | –             | Yes                 |
 | Assisted furnishing                         | AI               | AI             | –              | –             | Rule-based          |
 | Sharing                                     | –                | –              | Yes            | –             | By link             |

@@ -180,10 +180,34 @@ test('try another version and compare the two', async ({ page }) => {
   await page.getByRole('button', { name: 'Homes' }).click();
   await page.getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('img', { name: 'Plan of Studio', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Building work' }).click();
+  await expect(page.getByText(/walls, doors and windows of these two are the same/)).toBeVisible();
+  await page.getByRole('button', { name: 'Side by side' }).click();
   const original = page.getByRole('region', { name: 'Second home' });
   await expect(original.getByText('Nothing', { exact: true })).toBeHidden();
   await original.getByRole('button', { name: 'Open this one' }).click();
   await expect(page.getByLabel('Name of this home')).toHaveValue('Studio');
+});
+
+test('see what has to be built for another version', async ({ page }) => {
+  await start(page, /Studio/);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Homes' }).click();
+  await page.getByRole('button', { name: 'Try another version' }).click();
+  await expect(page.getByLabel('Name of this home')).toHaveValue('Studio – version 2');
+  const home = (await page.locator('.plan-room').first().boundingBox())!;
+  await page.keyboard.press('w');
+  await page.mouse.click(home.x + home.width * 0.45, home.y);
+  await page.mouse.click(home.x + home.width * 0.45, home.y + home.height * 0.4);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Homes' }).click();
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await page.getByRole('button', { name: 'Building work' }).click();
+  await expect(page.getByRole('cell', { name: /^Build wall/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Building work/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Swap' }).click();
+  await expect(page.getByRole('cell', { name: /^Take down wall/ })).toBeVisible();
 });
 
 test('plan a kitchen that fits the room', async ({ page }) => {

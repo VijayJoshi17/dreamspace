@@ -2657,3 +2657,82 @@ a.button {
     min-height: 44px;
   }
 }
+
+/* Building work ----------------------------------------------------------- */
+
+.building-work {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.building-work p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.building-work p:first-child .button {
+  margin-left: 8px;
+}
+
+.building-work figure {
+  margin: 0;
+}
+
+.building-work figcaption {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.works-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.works-legend i {
+  width: 16px;
+  height: 12px;
+  margin-left: 12px;
+  border-radius: 2px;
+  print-color-adjust: exact;
+}
+
+.works-legend i:first-child {
+  margin-left: 0;
+}
+
+.works {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.works th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.works th,
+.works td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.works .number {
+  padding-left: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media print {
+  .works-legend {
+    font-size: 3.4mm;
+  }
+}
