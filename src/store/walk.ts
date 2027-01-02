@@ -3,7 +3,7 @@ import { approach, EYES } from '../catalog/approach';
 import { bestView } from '../catalog/views';
 import { doorsNear, standAt, startWalk, walk, type Walker } from '../catalog/walking';
 import { footprint } from '../catalog/placing';
-import { add, contains, distance, labelPoint, rotate } from '../model/geometry';
+import { add, contains, distance, dot, labelPoint, rotate, scale, sub } from '../model/geometry';
 import { floorElevation } from '../model/home';
 import { roomShapes } from '../model/topology';
 import type { Point } from '../model/types';
@@ -151,11 +151,29 @@ function start(to: Walker, climb: boolean, more: Partial<WalkStore> = {}) {
   useWalk.setState({ ...STILL, ...more, goal, moved: true });
 }
 
+/** With less than this in front of them, people see nothing but a wall. */
+const VIEW = 0.9;
+
+/** Stops a little earlier when the way ends at something. */
+function keepBack(from: Walker, to: Walker): Walker {
+  const length = distance(from, to);
+  if (length < 0.01) return to;
+  const way = scale(sub(to, from), 1 / length);
+  const { home } = useDesign.getState();
+  const ahead = walk(home, to, scale(way, VIEW));
+  const indoors = (w: Walker) =>
+    roomShapes(home.floors[w.floor]!).some(({ outer }) => contains(outer, w));
+  // A glass door to the garden is a way out, but not a view.
+  const free = indoors(to) && !indoors(ahead) ? 0 : dot(sub(ahead, to), way);
+  const back = Math.min(length, VIEW - free);
+  return back > 0.05 ? standAt(home, to, sub(to, scale(way, back))) : to;
+}
+
 /** Goes to a place on the floor that was pointed at. */
 export function goTo(p: Point) {
   const { walker } = useWalk.getState();
   if (!walker) return;
-  const to = standAt(useDesign.getState().home, walker, p);
+  const to = keepBack(walker, standAt(useDesign.getState().home, walker, p));
   // Stairs have to be climbed.
   const climb = Math.abs(to.feet - walker.feet) > 0.05;
   start(to, climb);
