@@ -96,6 +96,7 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 
 - 4K pictures and 360° panoramas
 - Plans printed to scale, or as PNG or SVG
+- A CAD drawing (DXF) for architects and builders, with walls, doors, furniture and more on layers
 - 3D models in glTF
 - A shopping list with quantities, litres of paint, shop links and your own prices, measured against your budget, also as CSV
 - Design files, and links that contain a whole home

@@ -3,32 +3,32 @@
 Based on vendor pages, documentation and reviews, January 2027. "Yes" means a
 source confirmed it; a dash means it was not confirmed, not that it is missing.
 
-| Capability                                  | Planner 5D       | Homestyler     | Coohom         | Sweet Home 3D | Dreamspace          |
-| ------------------------------------------- | ---------------- | -------------- | -------------- | ------------- | ------------------- |
-| 2D plan with live 3D                        | Yes              | Yes            | Yes            | Yes           | Yes                 |
-| Furniture catalogue                         | Yes              | Yes            | Yes            | Yes           | Yes                 |
-| Materials and colours                       | Yes              | Yes            | Yes            | Yes           | Yes                 |
-| Several floors                              | –                | Yes            | –              | Yes           | Yes                 |
-| Start from a plan image                     | Recognised by AI | DWG and images | DWG and images | As background | As background       |
-| Dimensions and text                         | –                | –              | –              | Yes           | Yes                 |
-| Shopping list, quantities                   | –                | Yes            | Yes            | –             | Yes                 |
-| Own products with link, price and budget    | –                | –              | –              | –             | Yes                 |
-| Walkthrough                                 | Yes              | Yes            | Yes            | Yes           | Yes                 |
-| Time of day                                 | –                | –              | –              | Yes           | Yes                 |
-| High-resolution pictures                    | Yes              | Yes            | Yes            | Yes           | Yes                 |
-| 360° panorama                               | Yes              | Yes            | Yes            | –             | Yes                 |
-| Plan as PDF or SVG                          | –                | PDF, DWG       | –              | PDF, SVG      | Print to scale, SVG |
-| 3D model export                             | –                | –              | –              | OBJ           | glTF                |
-| Warns about layout problems                 | –                | –              | –              | –             | Yes                 |
-| Kitchen fitted to the room                  | –                | –              | –              | –             | Yes                 |
-| Presentation with pictures, plans and costs | –                | –              | –              | –             | Yes                 |
-| Electrical plan that follows the furniture  | –                | –              | –              | –             | Yes                 |
-| Hours of sun in each room                   | –                | –              | –              | –             | Yes                 |
-| Garden with terraces, paths and hedges      | –                | –              | –              | –             | Yes                 |
-| Building work between two versions          | –                | –              | –              | –             | Yes                 |
-| Versions side by side                       | –                | –              | –              | –             | Yes                 |
-| Assisted furnishing                         | AI               | AI             | –              | –             | Rule-based          |
-| Sharing                                     | –                | –              | Yes            | –             | By link             |
+| Capability                                  | Planner 5D       | Homestyler     | Coohom         | Sweet Home 3D | Dreamspace               |
+| ------------------------------------------- | ---------------- | -------------- | -------------- | ------------- | ------------------------ |
+| 2D plan with live 3D                        | Yes              | Yes            | Yes            | Yes           | Yes                      |
+| Furniture catalogue                         | Yes              | Yes            | Yes            | Yes           | Yes                      |
+| Materials and colours                       | Yes              | Yes            | Yes            | Yes           | Yes                      |
+| Several floors                              | –                | Yes            | –              | Yes           | Yes                      |
+| Start from a plan image                     | Recognised by AI | DWG and images | DWG and images | As background | As background            |
+| Dimensions and text                         | –                | –              | –              | Yes           | Yes                      |
+| Shopping list, quantities                   | –                | Yes            | Yes            | –             | Yes                      |
+| Own products with link, price and budget    | –                | –              | –              | –             | Yes                      |
+| Walkthrough                                 | Yes              | Yes            | Yes            | Yes           | Yes                      |
+| Time of day                                 | –                | –              | –              | Yes           | Yes                      |
+| High-resolution pictures                    | Yes              | Yes            | Yes            | Yes           | Yes                      |
+| 360° panorama                               | Yes              | Yes            | Yes            | –             | Yes                      |
+| Plan as PDF or SVG                          | –                | PDF, DWG       | –              | PDF, SVG      | Print to scale, SVG, DXF |
+| 3D model export                             | –                | –              | –              | OBJ           | glTF                     |
+| Warns about layout problems                 | –                | –              | –              | –             | Yes                      |
+| Kitchen fitted to the room                  | –                | –              | –              | –             | Yes                      |
+| Presentation with pictures, plans and costs | –                | –              | –              | –             | Yes                      |
+| Electrical plan that follows the furniture  | –                | –              | –              | –             | Yes                      |
+| Hours of sun in each room                   | –                | –              | –              | –             | Yes                      |
+| Garden with terraces, paths and hedges      | –                | –              | –              | –             | Yes                      |
+| Building work between two versions          | –                | –              | –              | –             | Yes                      |
+| Versions side by side                       | –                | –              | –              | –             | Yes                      |
+| Assisted furnishing                         | AI               | AI             | –              | –             | Rule-based               |
+| Sharing                                     | –                | –              | Yes            | –             | By link                  |
 
 ## What reviewers complain about
 

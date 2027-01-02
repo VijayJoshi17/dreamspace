@@ -210,6 +210,19 @@ test('see what has to be built for another version', async ({ page }) => {
   await expect(page.getByRole('cell', { name: /^Take down wall/ })).toBeVisible();
 });
 
+test('export a drawing for CAD programs', async ({ page }) => {
+  await start(page, /Family house/);
+  await page.getByRole('button', { name: 'Export' }).click();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^CAD drawing/ }).click();
+  const download = await file;
+  expect(download.suggestedFilename()).toBe('Family house.dxf');
+  const text = await readFile(await download.path(), 'latin1');
+  expect(text).toMatch(/\$ACADVER\r\n1\r\nAC1009/);
+  expect(text).toMatch(/EOF\r\n$/);
+  await expect(page.getByText('One unit in the drawing is a millimetre.')).toBeVisible();
+});
+
 test('plan a kitchen that fits the room', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Family house/ }).click();
