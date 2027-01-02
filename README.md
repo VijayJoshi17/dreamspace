@@ -40,6 +40,11 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - The sink, hob and fridge get places with worktop beside them, in easy reach of each other
 - Choose fronts and a worktop, and get a list of every cabinet with its width
 
+**Curve a wall**
+
+- Drag the handle of a wall to bend it, up to half a circle, or type how deep it goes
+- Doors and windows fit into the curve, and the room, its area and the roof follow
+
 **Plan an attic**
 
 - Let the roof come down into the top floor, from one, two or all sides, at any pitch

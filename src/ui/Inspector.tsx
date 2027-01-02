@@ -11,8 +11,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { itemType } from '../catalog/furniture';
 import { OPENINGS, openingPreset } from '../catalog/openings';
+import { mostBend, runOf } from '../model/curve';
 import { distance, labelPoint } from '../model/geometry';
 import {
+  bendWall,
   patch,
   roomWallFinish,
   setNote,
@@ -20,7 +22,6 @@ import {
   setWallLength,
   updateOpening,
   updateWall,
-  wallLength,
 } from '../model/operations';
 import { shapeRoof, levelAt } from '../catalog/placing';
 import { roomUnder, UPRIGHT } from '../model/attic';
@@ -177,22 +178,48 @@ function WallInspector({ id }: { id: string }) {
   const apply = useDesign((s) => s.apply);
   const selection = useEditor((s) => s.selection);
   const select = useEditor((s) => s.select);
+  const units = useEditor((s) => s.units);
   const wall = design.walls[id]!;
+  const run = runOf(design, id)!;
   const side = selection?.kind === 'wall' ? selection.side : undefined;
   const { faces, sides } = topology(design);
   const shapes = roomShapes(design);
   const roomOn = (s: Side) =>
     shapes.find((r) => faces.indexOf(r.face) === sides[id]![s])?.room ?? null;
   const facing = side && roomOn(side);
+  // A straight wall first curves outwards.
+  const outwards = sides[id]!.left !== undefined && sides[id]!.right === undefined ? -1 : 1;
+  const way = Math.sign(run.bend) || outwards;
 
   return (
     <Panel title="Wall" removable>
       <LengthField
-        label="Length"
-        value={wallLength(design, wall)}
+        label={run.bend ? 'End to end' : 'Length'}
+        value={distance(run.a, run.b)}
         min={0.1}
         onChange={(v) => apply((d) => setWallLength(d, id, v))}
       />
+      {run.bend !== 0 && (
+        <dl className="facts">
+          <dt>Along the curve</dt>
+          <dd>{formatLength(run.length, units)}</dd>
+        </dl>
+      )}
+      <LengthField
+        label="Curve depth"
+        value={Math.abs(run.bend)}
+        max={mostBend(run)}
+        onChange={(v) => apply((d) => bendWall(d, id, v * way))}
+      />
+      {run.bend !== 0 && (
+        <button
+          type="button"
+          className="button"
+          onClick={() => apply((d) => bendWall(d, id, -run.bend))}
+        >
+          Curve to the other side
+        </button>
+      )}
       <LengthField
         label="Height"
         value={wall.height}

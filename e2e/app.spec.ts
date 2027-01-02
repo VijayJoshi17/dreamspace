@@ -218,6 +218,42 @@ test('plan sockets and switches for a floor', async ({ page }) => {
   await expect(page.locator('.plan-symbol')).toHaveCount(0);
 });
 
+test('curve a wall and put a window in it', async ({ page }) => {
+  await start(page, /Studio/);
+  await view(page, 'Plan');
+  const walls = await page.locator('.plan-wall').count();
+  // The wall behind the kitchen, above its middle.
+  const boxes = await page.locator('.plan-wall').evaluateAll((all) =>
+    all
+      .map((w) => w.getBoundingClientRect())
+      .filter((b) => b.height > b.width)
+      .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height * 0.2 })),
+  );
+  const right = boxes.reduce((p, q) => (q.x > p.x ? q : p));
+  await page.mouse.click(right.x, right.y);
+  const handle = (await page.locator('[data-bend] circle').first().boundingBox())!;
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByText('Along the curve')).toBeVisible();
+  await expect(page.locator('.plan-wall')).toHaveCount(walls);
+
+  await page.getByLabel('Curve depth').fill('0.8');
+  await page.getByLabel('Curve depth').press('Enter');
+  const openings = await page.locator('.plan-opening').count();
+  const id = await page.locator('.plan-wall.selected').getAttribute('data-id');
+  await page.getByRole('button', { name: 'Windows', exact: true }).click();
+  await page.getByRole('button', { name: /Casement window/ }).click();
+  // The panel moves the plan, so this waits until the wall stands still.
+  const curve = page.locator(`.plan-wall[data-id="${id}"]`);
+  const box = (await curve.boundingBox())!;
+  await curve.click({ position: { x: box.width - 4, y: box.height / 2 } });
+  await expect(page.locator('.plan-opening')).toHaveCount(openings + 1);
+  await expect(page.locator('.plan-wall')).toHaveCount(walls);
+});
+
 test('let the roof come down into a room', async ({ page }) => {
   await start(page, /Studio/);
   await view(page, 'Plan');

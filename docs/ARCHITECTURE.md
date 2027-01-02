@@ -83,6 +83,15 @@ each kind of room and piece of furniture needs, reports what is missing and adds
 Its amounts are common recommendations, not the rules of any country, and its notes
 stay out of the layout check. Running it twice adds nothing.
 
+### Curved walls: straight pieces that act as one
+
+A curve is stored as straight walls on one arc that share a `curve` id, so rooms,
+areas, furnishing and the layout check need to know nothing about it.
+`model/curve.ts` reads the shape back from the pieces (a _run_) and divides it
+again when it bends or its ends move. Doors and windows are flat, so each gets a
+piece that is wide enough. Anything that shows or changes walls one by one uses
+`wholeWalls` or `runOf`, and a run is known by the id of its first piece.
+
 ### Sloped ceilings: the roof decides
 
 A floor can carry the shape of the roof that comes down into it (`Design.slope`).

@@ -11,6 +11,7 @@ import {
   sub,
   unit,
 } from './geometry';
+import { runOf, type Run } from './curve';
 import { floorHeight } from './home';
 import { topology } from './topology';
 import type { Design, Home, Item, Point, Roof, Slope } from './types';
@@ -61,9 +62,23 @@ function outside(design: Design) {
   );
   return {
     walls,
-    edges: walls.map((w) => [design.points[w.a]!, design.points[w.b]!] as const),
+    edges: [...new Set(walls.map((w) => runOf(design, w.id)!))].flatMap((run) =>
+      roofEdges(run, sides[run.walls[0]!.id]!.left === undefined),
+    ),
     thickness: Math.max(0, ...walls.map((w) => w.thickness)),
   };
+}
+
+/** A roof goes straight over a curve, and reaches over it where that is outside. */
+function roofEdges({ a, b, bend }: Run, outsideOnLeft: boolean): (readonly [Point, Point])[] {
+  if (bend === 0 || bend > 0 !== outsideOnLeft) return [[a, b]];
+  const out = scale(leftOf(unit(sub(b, a))), bend);
+  const [p, q] = [add(a, out), add(b, out)];
+  return [
+    [a, p],
+    [p, q],
+    [q, b],
+  ];
 }
 
 /** Divides the home into areas that each get a simple roof, grown by `margin`. */
@@ -240,6 +255,7 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
   const eaves = design.slope ? design.slope.knee - slope * thickness + LIFT : top;
   const windows = Object.values(design.items).filter((i) => i.type === ROOF_WINDOW);
   const faces: RoofFace[] = [];
+  const curved = outside(design).walls.some((w) => w.curve);
 
   for (const { outline, rises } of roofParts(design, roof, margin)) {
     const lines = outline.map((from, i) => {
@@ -319,6 +335,26 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
       });
     }
     if (flat) continue;
+
+    if (curved) {
+      // The roof goes past the walls of a curve, which would show its inside.
+      const inner = lines.reduce(
+        (rest, l) => clip(rest, (p) => roof.overhang - l.depth(p)),
+        outline,
+      );
+      const under = sloping.reduce(
+        (rest, l) => clip(rest, (p) => top - eaves - slope * (l.depth(p) - roof.overhang)),
+        inner,
+      );
+      if (under.length > 2) {
+        faces.push({
+          kind: 'trim',
+          corners: under.map((p) => [p.x, top + 0.005, p.y]),
+          normal: [0, -1, 0],
+          uvs: under.map((p) => [p.x, p.y]),
+        });
+      }
+    }
 
     // Where the roof is higher than the walls, gables continue them, in line
     // with their outer surface.

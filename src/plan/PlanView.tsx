@@ -4,20 +4,32 @@ import { isElectrical } from '../catalog/electrical';
 import { footprint } from '../catalog/placing';
 import { finishColor, lighten } from '../catalog/materials';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
-import { add, distance, labelPoint, rotate, scale, sub, unit } from '../model/geometry';
+import { joints, mostBend, runOf, wholeWalls, type Run } from '../model/curve';
+import {
+  add,
+  distance,
+  dot,
+  labelPoint,
+  leftOf,
+  lerp,
+  rotate,
+  scale,
+  sub,
+  unit,
+} from '../model/geometry';
 import {
   addRectangle,
   addWalls,
+  bendWall,
   movePoints,
   moveNote,
   moveWall,
   newId,
   patch,
   updateOpening,
-  wallLength,
 } from '../model/operations';
 import { moveRoom, snapRoomShift } from '../model/moveRoom';
-import { snapPoint, snapWallShift, type Snap } from '../model/snap';
+import { GRID, snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import { moveTrace } from '../model/trace';
 import type { Design, Item, Point } from '../model/types';
@@ -60,6 +72,7 @@ type Gesture =
   | { type: 'pan'; select: boolean }
   | { type: 'drag'; target: Target; from: Point }
   | { type: 'turn'; id: string }
+  | { type: 'bend'; id: string; from: Point }
   | { type: 'draw' }
   | { type: 'frame'; from: Point }
   | { type: 'trace'; from: Point };
@@ -221,11 +234,14 @@ export function PlanView() {
       else placeGhostItem(e.shiftKey);
       return;
     } else {
-      const handle = (e.target as Element).closest<SVGElement>('[data-turn]');
-      const hit = (e.target as Element).closest<SVGElement>('[data-kind]');
+      const touched = touchedElement(e);
+      const handle = touched.closest<SVGElement>('[data-turn]');
+      const bend = touched.closest<SVGElement>('[data-bend]');
+      const hit = touched.closest<SVGElement>('[data-kind]');
       const target = hit && ({ kind: hit.dataset.kind, id: hit.dataset.id } as Target);
       if (target?.kind === 'item' && e.shiftKey) return toggleItem(target.id);
-      if (handle) gesture = { type: 'turn', id: handle.dataset.turn! };
+      if (bend) gesture = { type: 'bend', id: bend.dataset.bend!, from };
+      else if (handle) gesture = { type: 'turn', id: handle.dataset.turn! };
       else if (e.shiftKey && (!target || target.kind === 'room')) gesture = { type: 'frame', from };
       else
         gesture =
@@ -278,6 +294,14 @@ export function PlanView() {
         const step = e.shiftKey ? Math.PI / 180 : Math.PI / 12;
         const angle = Math.atan2(p.y - item.y, p.x - item.x) - Math.PI / 2;
         return patch(d, 'items', id, { rotation: Math.round(angle / step) * step });
+      });
+    } else if (a.gesture.type === 'bend') {
+      const { id, from } = a.gesture;
+      useDesign.getState().preview((d) => {
+        const run = runOf(d, id);
+        if (!run) return d;
+        const moved = dot(sub(p, from), leftOf(unit(sub(run.b, run.a))));
+        return bendWall(d, id, snapBend(run, run.bend + moved, tolerance));
       });
     } else if (a.gesture.type === 'frame') {
       setFrame([a.gesture.from, p]);
@@ -333,7 +357,7 @@ export function PlanView() {
       // A click on one of a group picks just that one.
       select(a.gesture.target);
     }
-    if (['drag', 'turn', 'trace'].includes(a.gesture.type)) useDesign.getState().commit();
+    if (['drag', 'turn', 'bend', 'trace'].includes(a.gesture.type)) useDesign.getState().commit();
     else if (a.gesture.type === 'draw' && a.moved) {
       // Press, drag and release draws in one go.
       if (useEditor.getState().draft) place(snapTo(toPlan(e.clientX, e.clientY)));
@@ -355,18 +379,20 @@ export function PlanView() {
   const rooms = roomShapes(design);
   const { faces, sides } = topology(design);
 
+  const selectedRun =
+    selection?.kind === 'wall' && tool.type === 'select' ? runOf(design, selection.id) : undefined;
   const selectedItem =
     selection?.kind === 'item' && tool.type === 'select' ? design.items[selection.id] : undefined;
-  const labelled = Object.values(design.walls).filter(
-    (w) =>
+  const labelled = wholeWalls(design).filter(
+    ({ walls: [w, ...rest] }) =>
       lengths ||
-      isSelected('wall', w.id) ||
-      isSelected('point', w.a) ||
-      isSelected('point', w.b) ||
+      isSelected('wall', w!.id) ||
+      isSelected('point', w!.a) ||
+      isSelected('point', (rest.at(-1) ?? w!).b) ||
       rooms.some(
         ({ room, face }) =>
           isSelected('room', room.id) &&
-          [sides[w.id]!.left, sides[w.id]!.right].includes(faces.indexOf(face)),
+          [sides[w!.id]!.left, sides[w!.id]!.right].includes(faces.indexOf(face)),
       ),
   );
 
@@ -441,13 +467,13 @@ export function PlanView() {
               />
             ))}
           {wiring && <PlanCircuits design={design} />}
-          {Object.values(design.walls).map((w) => (
+          {wholeWalls(design).map(({ walls: [first, ...rest] }) => (
             <path
-              key={w.id}
+              key={first!.id}
               data-kind="wall"
-              data-id={w.id}
-              className={`plan-wall ${isSelected('wall', w.id) ? 'selected' : ''} ${hovered === w.id ? 'hovered' : ''}`}
-              d={path(wallPolygon(design, w))}
+              data-id={first!.id}
+              className={`plan-wall ${isSelected('wall', first!.id) ? 'selected' : ''} ${hovered === first!.id ? 'hovered' : ''}`}
+              d={[first!, ...rest].map((w) => path(wallPolygon(design, w))).join('')}
             />
           ))}
           {Object.values(design.openings).map((o) => (
@@ -489,16 +515,24 @@ export function PlanView() {
           />
         ))}
 
-        {labelled.map((w) => (
+        {labelled.map(({ walls: [w], a, b, bend, length }) => (
           <Dimension
-            key={w.id}
-            from={toScreen(design.points[w.a]!)}
-            to={toScreen(design.points[w.b]!)}
-            offset={(w.thickness / 2) * zoom + 14}
-            text={formatLength(wallLength(design, w), units)}
-            quiet={lengths && !isSelected('wall', w.id)}
+            key={w!.id}
+            from={toScreen(a)}
+            to={toScreen(b)}
+            offset={(w!.thickness / 2 + bend) * zoom + 14}
+            text={formatLength(length, units)}
+            quiet={lengths && !isSelected('wall', w!.id)}
           />
         ))}
+
+        {selectedRun && (
+          <BendHandle
+            id={selectedRun.walls[0]!.id}
+            at={toScreen(middleOf(selectedRun))}
+            away={bendAway(selectedRun, zoom)}
+          />
+        )}
 
         {tool.type === 'select' &&
           cornersToShow(design, selection, hovered).map((id) => {
@@ -612,6 +646,16 @@ export function PlanView() {
   );
 }
 
+/**
+ * Browsers move a touch to what they think was meant, which makes thin walls
+ * beside furniture impossible to pick. The exact spot is right for those.
+ */
+function touchedElement(e: PointerEvent): Element {
+  const target = e.target as Element;
+  if (e.pointerType !== 'touch' || !target.closest('[data-kind="item"]')) return target;
+  return document.elementFromPoint(e.clientX, e.clientY) ?? target;
+}
+
 const rectangle = (p: Point, q: Point) => ({
   x: Math.min(p.x, q.x),
   y: Math.min(p.y, q.y),
@@ -622,13 +666,20 @@ const rectangle = (p: Point, q: Point) => ({
 /** Corners of the wall or room in focus, plus the one under the pointer. */
 function cornersToShow(design: Design, selection: Selection | null, hovered: string | null) {
   const ids = new Set<string>();
-  const wall = selection?.kind === 'wall' ? design.walls[selection.id] : undefined;
-  if (wall) ids.add(wall.a).add(wall.b);
-  if (selection?.kind === 'room') design.rooms[selection.id]?.points.forEach((id) => ids.add(id));
+  const addEnds = (id: string) => {
+    const walls = runOf(design, id)?.walls;
+    if (walls) ids.add(walls[0]!.a).add(walls.at(-1)!.b);
+  };
+  const between = joints(design);
+  if (selection?.kind === 'wall') addEnds(selection.id);
+  if (selection?.kind === 'room') {
+    design.rooms[selection.id]?.points.forEach((id) => !between.has(id) && ids.add(id));
+  }
   if (selection?.kind === 'point') ids.add(selection.id);
-  const over = hovered ? design.walls[hovered] : undefined;
-  if (over) ids.add(over.a).add(over.b);
-  if (hovered) ids.add(hovered);
+  if (hovered) {
+    addEnds(hovered);
+    ids.add(hovered);
+  }
   return [...ids].filter((id) => id in design.points);
 }
 
@@ -690,6 +741,35 @@ function TurnHandle({ id, from, to }: { id: string; from: Point; to: Point }) {
       <line {...ends(from, to)} />
       <circle cx={to.x} cy={to.y} r={7} />
       <title>Drag to rotate</title>
+    </g>
+  );
+}
+
+/** The middle of a wall, along its curve. */
+const middleOf = ({ a, b, bend }: Run): Point =>
+  add(lerp(a, b, 0.5), scale(leftOf(unit(sub(b, a))), bend));
+
+/** From the middle of a wall to its handle on the screen, across from its length. */
+const bendAway = (run: Run, zoom: number): Point =>
+  scale(leftOf(unit(sub(run.b, run.a))), -((run.walls[0]!.thickness / 2) * zoom + 18));
+
+/** Straight, half a circle, or a depth on the grid. */
+function snapBend(run: Run, bend: number, tolerance: number) {
+  if (Math.abs(bend) < tolerance) return 0;
+  const most = mostBend(run);
+  if (Math.abs(Math.abs(bend) - most) < tolerance) return Math.sign(bend) * most;
+  return Math.round(bend / GRID) * GRID;
+}
+
+function BendHandle({ id, at, away }: { id: string; at: Point; away: Point }) {
+  const to = add(at, away);
+  return (
+    <g className="plan-turn" data-bend={id}>
+      <line {...ends(at, to)} />
+      <circle cx={to.x} cy={to.y} r={7} />
+      {/* Room for a finger. */}
+      <circle className="reach" cx={to.x} cy={to.y} r={18} />
+      <title>Drag to curve the wall</title>
     </g>
   );
 }
