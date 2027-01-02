@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { approach, EYES } from '../catalog/approach';
 import { bestView } from '../catalog/views';
 import { doorsNear, standAt, startWalk, walk, type Walker } from '../catalog/walking';
+import { contains } from '../model/geometry';
+import { roomShapes } from '../model/topology';
 import type { Point } from '../model/types';
 import { useDesign } from './design';
 import { useEditor, type View } from './editor';
@@ -167,6 +169,17 @@ export function inspect(id: string, aspect: number) {
     fov: close.fov,
   });
   return true;
+}
+
+/** Turns the lights in a room on or off. */
+export function flipSwitch(id: string) {
+  const { design } = useDesign.getState();
+  const { lights, hour, setLight } = useEditor.getState();
+  const item = design.items[id];
+  const room = item && roomShapes(design).find(({ outer }) => contains(outer, item))?.room.id;
+  if (!room) return;
+  const dark = hour < 7 || hour > 17.5;
+  setLight(room, !(lights[room] ?? dark));
 }
 
 /** Returns to where they were before they looked at something up close. */

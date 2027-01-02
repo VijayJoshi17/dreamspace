@@ -1843,6 +1843,114 @@ a.button {
   font-variant-numeric: tabular-nums;
 }
 
+/* Electrical -------------------------------------------------------------- */
+
+.power {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 2px 4px 12px;
+  overflow-y: auto;
+}
+
+.power > * {
+  flex-shrink: 0;
+}
+
+.power .tiles {
+  overflow: visible;
+}
+
+.power h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rooms {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rooms li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rooms header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+}
+
+.rooms .name,
+.rooms button.note {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.rooms .name {
+  font-weight: 600;
+}
+
+.rooms :is(.name, button.note):hover {
+  text-decoration: underline;
+}
+
+.rooms small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rooms .note {
+  margin: 0;
+  font-size: 13px;
+}
+
+.rooms .note svg {
+  vertical-align: -1px;
+}
+
+.rooms .problem svg {
+  color: var(--warning);
+}
+
+.tool-select .plan-symbol {
+  cursor: move;
+}
+
+.plan-symbol.ghost {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.plan-symbol.selected .spot {
+  fill: var(--accent-soft);
+  fill-opacity: 1;
+  stroke: var(--accent);
+}
+
+/* The furniture steps back while the wiring is planned. */
+.wiring .plan-item {
+  opacity: 0.4;
+}
+
+.plan-circuits {
+  pointer-events: none;
+}
+
 /* Exports ----------------------------------------------------------------- */
 
 .options {
@@ -2036,6 +2144,18 @@ a.button {
     font-variant-numeric: tabular-nums;
     text-align: right;
     white-space: nowrap;
+  }
+
+  .print-pages .legend {
+    display: flex;
+    align-items: center;
+    gap: 1mm;
+    font-size: 2.8mm;
+  }
+
+  .print-pages .legend svg {
+    width: 6mm;
+    height: 4.5mm;
   }
 
   .print-pages .scale-bar {

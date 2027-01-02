@@ -204,6 +204,20 @@ test('plan a kitchen that fits the room', async ({ page }) => {
   await expect(page.getByText('Corner cabinet, 95 cm')).toHaveCount(2);
 });
 
+test('plan sockets and switches for a floor', async ({ page }) => {
+  await start(page, /Family house/);
+  await view(page, 'Plan');
+  await page.getByRole('button', { name: 'Electrical', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Electrical' });
+  await expect(panel.getByText(/No light switch/).first()).toBeVisible();
+  await panel.getByRole('button', { name: 'Plan this floor' }).click();
+  await expect(panel.getByText(/No light switch/)).toHaveCount(0);
+  await expect(panel.getByLabel('Nothing missing')).toHaveCount(3);
+  expect(await page.locator('.plan-symbol').count()).toBeGreaterThan(12);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.plan-symbol')).toHaveCount(0);
+});
+
 test('a presentation has pictures, plans and the list', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
