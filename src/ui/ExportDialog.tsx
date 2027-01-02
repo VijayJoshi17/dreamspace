@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Box,
+  DraftingCompass,
   FileDown,
   Image as ImageIcon,
   Link,
@@ -127,6 +128,17 @@ const OPTIONS: Option[] = [
       const { home, design, units } = now();
       const svg = new Blob([planSvg(design, units)], { type: 'image/svg+xml' });
       download(svg, home.name, ` ${design.name}.svg`);
+    },
+  },
+  {
+    name: 'CAD drawing',
+    detail: 'DXF for architects and builders, all floors on layers',
+    icon: DraftingCompass,
+    run: async () => {
+      const { homeDxf } = await import('../plan/exportDxf');
+      const { home, units } = now();
+      download(new Blob([homeDxf(home, units)]), home.name, '.dxf');
+      return `One unit in the drawing is ${units === 'imperial' ? 'an inch' : 'a millimetre'}.`;
     },
   },
   {

@@ -124,6 +124,14 @@ wall gives its parts new ids, but nobody has to build anything for that. A stret
 wall is new when no wall of the other version lies on it (within 5 cm), and the same
 the other way round for what comes down. Openings match by place and size.
 
+### CAD: the oldest format, written by hand
+
+`plan/dxf.ts` writes DXF R12. Every CAD program reads it, and unlike later versions it
+needs no tables of handles and objects. Walls become lines along their surfaces that
+stop at openings and where walls meet, door swings stay arcs, and each kind of
+furniture is a block. Symbols come from the same components as the plan:
+`svgShapes` calls them as functions, so they must not use hooks.
+
 ### The garden: flat areas in order
 
 Areas on the lowest floor (`Design.areas`) are corners, or a line with a width for a
