@@ -6,6 +6,7 @@ import { useDesign } from '../store/design';
 import {
   advance,
   flipSwitch,
+  takeStairs,
   goTo,
   held,
   inspect,
@@ -109,8 +110,9 @@ export function WalkCamera() {
       const place = { x: hit.point.x, y: hit.point.z };
       const type =
         item === undefined ? null : itemType(useDesign.getState().design.items[item]?.type ?? '');
+      if (item !== undefined && takeStairs(item)) return;
       if (current && type?.id === 'light-switch') flipSwitch(item!);
-      else if (current && type && type.id !== 'stairs' && !type.passable) {
+      else if (current && type && !type.passable) {
         inspect(item!, camera.aspect);
       } else if (
         hit.normal &&
