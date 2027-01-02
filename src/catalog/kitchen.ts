@@ -11,13 +11,14 @@ import {
   sub,
   unit,
 } from '../model/geometry';
+import { atticOf } from '../model/attic';
 import { edit, roomWalls } from '../model/operations';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Finish, Item, Opening, Point } from '../model/types';
 import { doorSwings, standingShapes } from './check';
 import { itemType } from './furniture';
 import { openingPreset } from './openings';
-import { ceilingAt, createItem, footprint } from './placing';
+import { createItem, footprint, headroom, levelAt } from './placing';
 import { isPassage } from './walking';
 
 export const KITCHEN_SHAPES = {
@@ -94,6 +95,9 @@ export function fillWidth(length: number): { widths: number[]; filler: number } 
     }
   );
 }
+
+/** Under a sloping ceiling, kitchens stand where it is at least this high. */
+const STANDING = 2;
 
 interface Span {
   from: number;
@@ -192,12 +196,16 @@ export function planKitchens(
   const room = roomShapes(design).find((r) => r.room.id === roomId);
   if (!room) return [];
   const sides = sidesOf(design, roomId);
-  const ceiling = ceilingAt(design, on(sides[0]!, sides[0]!.length / 2, 0.3));
+  const ceiling = levelAt(design, on(sides[0]!, sides[0]!.length / 2, 0.3));
   const plans = layouts(sides, shape).flatMap((runs) => {
     const best = arrange(runs, options);
     if (!best) return [];
     const plan = build(design, room.outer, shape, runs, best.blocks, options, ceiling);
-    return [{ plan, value: best.value }];
+    const high = plan.items.filter((i) => headroom(design, i) < i.elevation + i.height - 0.001);
+    // Wall cabinets can be left out where the ceiling slopes, but nothing else.
+    if (high.some((i) => i.elevation === 0)) return [];
+    const items = plan.items.filter((i) => !high.includes(i));
+    return [{ plan: { ...plan, items }, value: best.value - high.length * 0.5 }];
   });
   return plans.sort((a, b) => b.value - a.value).map((p) => p.plan);
 }
@@ -280,7 +288,13 @@ function sidesOf(design: Design, roomId: string): Side[] {
     const half = scale(leftOf(unit(sub(b, a))), w.thickness / 2);
     return [add(a, half), add(b, half), sub(b, half), sub(a, half)];
   });
+  const attic = atticOf(design);
   for (const side of sides) {
+    // Nobody can work where the ceiling comes down.
+    const low: Span[] = [];
+    for (let s = 0; attic && s < side.length; s += 0.05) {
+      if (attic.height(on(side, s, 0.02)) < STANDING) low.push({ from: s - 0.05, to: s + 0.05 });
+    }
     const taken: Span[] = side.windows
       .filter((w) => w.sill < 0.5)
       .map((w) => ({ from: w.from - 0.05, to: w.to + 0.05 }));
@@ -291,6 +305,7 @@ function sidesOf(design: Design, roomId: string): Side[] {
         taken.push({ from: Math.min(...along), to: Math.max(...along) });
       }
     };
+    taken.push(...low);
     avoid([...doors, ...swings, ...standing], 0.01, DEPTH + 0.02);
     avoid([...walls, ...standing], DEPTH + 0.02, DEPTH + STAND);
     side.free = without({ from: 0, to: side.length }, taken).reduce(

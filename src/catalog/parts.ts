@@ -35,8 +35,8 @@ export interface ItemType {
   build: (width: number, depth: number, height: number) => Part[];
   /** Turns its back to a wall when it is near one. */
   againstWall?: boolean;
-  /** Hangs on a wall or from the ceiling. */
-  mount?: 'wall' | 'ceiling';
+  /** Hangs on a wall or from the ceiling, or lies in the slope of the roof. */
+  mount?: 'wall' | 'ceiling' | 'roof';
   /** Height above the floor when it is placed. */
   elevation?: number;
   /** Other things can stand on top. */

@@ -1,11 +1,13 @@
-import { distance } from '../model/geometry';
+import { areaUnder, atticOf, profile, roomUnder } from '../model/attic';
+import { distance, labelPoint } from '../model/geometry';
 import { edit } from '../model/operations';
-import { roofArea } from '../model/roof';
+import { roofArea, roofOf } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
-import type { Finish, Home, Item, Product } from '../model/types';
+import type { Finish, Home, Item, Point, Product } from '../model/types';
 import { itemType } from './furniture';
 import { finishColor, materialOf } from './materials';
 import { openingPreset } from './openings';
+import { levelAt } from './placing';
 
 export const GROUPS = [
   'Furniture',
@@ -134,25 +136,32 @@ export function quantities(home: Home): Line[] {
       count(priceKey, { priceKey, group: 'Doors and windows', name, unit: 'piece' }, 1);
     }
 
+    const attic = atticOf(floor);
     const { outlines } = topology(floor);
     for (const wall of Object.values(floor.walls)) {
       const { aLeft, aRight, bLeft, bRight } = outlines[wall.id]!;
       const holes = Object.values(floor.openings)
         .filter((o) => o.wall === wall.id)
         .reduce((sum, o) => sum + o.width * o.height, 0);
-      const area = (length: number) => Math.max(0, length * wall.height - holes);
-      surface('Walls and ceilings', wall.left, area(distance(aLeft, bLeft)));
-      surface('Walls and ceilings', wall.right, area(distance(aRight, bRight)));
+      const area = (from: Point, to: Point) => {
+        const whole = attic
+          ? areaUnder(profile(attic, from, to, wall.height))
+          : distance(from, to) * wall.height;
+        return Math.max(0, whole - holes);
+      };
+      surface('Walls and ceilings', wall.left, area(aLeft, bLeft));
+      surface('Walls and ceilings', wall.right, area(aRight, bRight));
     }
-    for (const { room, face } of roomShapes(floor)) {
+    for (const { room, face, outer, holes } of roomShapes(floor)) {
       const area = floorArea(floor, face);
+      const under = roomUnder(floor, room.id, levelAt(floor, labelPoint(outer, holes)));
       surface('Floors', room.floor, area);
-      surface('Walls and ceilings', room.ceiling, area);
+      surface('Walls and ceilings', room.ceiling, area * (under?.surface ?? 1));
     }
   }
 
   // A roof that nobody chose is only there for the picture.
-  const { roof } = home;
+  const roof = home.roof && roofOf(home);
   const top = home.floors.at(-1)!;
   if (roof && roof.type !== 'none') surface('Roof', roof.finish, roofArea(top, roof));
 

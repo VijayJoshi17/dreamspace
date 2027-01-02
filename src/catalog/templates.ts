@@ -203,6 +203,45 @@ function house(): Home {
   return { ...home, floors: [ground.floor, upper.floor] };
 }
 
+function attic(): Home {
+  const home = emptyHome('Attic flat');
+  const slope = { type: 'gable', pitch: 40, knee: 1 } as const;
+  const d = new Draft({ ...home.floors[0]!, slope })
+    .room([0, 0, 5.8, 6.6], 'Living room', 'oak-planks', paint('#f2efe9'))
+    .room([5.8, 0, 10, 3.9], 'Bedroom', 'oak-planks', SAGE)
+    .room([5.8, 3.9, 10, 6.6], 'Bathroom', 'small-tile', paint('#e3e9e8'))
+    .open('panel', 0.1, 4.25)
+    .open('panel', 5.8, 3.2)
+    .open('panel', 5.8, 4.5, 'end')
+    .open('casement', 9.9, 2.8)
+    .put('base-cabinet', 0.4, 1.5)
+    .put('sink-unit', 0.4, 2.3)
+    .put('cooker', 0.4, 3.05)
+    .put('round-table', 2.5, 2.1)
+    .put('dining-chair', 2.5, 1.35, 2)
+    .put('dining-chair', 2.5, 2.85)
+    .put('rug', 4.1, 4.9)
+    .put('sofa', 4.1, 6)
+    .put('coffee-table', 4.1, 4.8)
+    .put('plant', 0.5, 5.25)
+    .put('cube-shelf', 5.5, 1.6)
+    .put('roof-window', 1.7, 0.9)
+    .put('roof-window', 3.3, 0.9)
+    .put('roof-window', 3.3, 5.7)
+    .put('roof-window', 4.9, 5.7)
+    .put('double-bed', 8.9, 1.6)
+    .put('nightstand', 9.7, 2.7)
+    .put('table-lamp', 9.7, 2.7)
+    .put('chest', 8.4, 3.6)
+    .put('roof-window', 8, 1)
+    .put('bathtub', 8.9, 6.2)
+    .put('toilet', 9.2, 4.2)
+    .put('vanity', 7.9, 4.2)
+    .put('mirror', 7.9, 4)
+    .put('roof-window', 8, 5.6);
+  return { ...home, floors: [d.floor] };
+}
+
 export const TEMPLATES: Template[] = [
   { id: 'studio', name: 'Studio', description: 'One room with a bathroom', build: studio },
   {
@@ -212,4 +251,10 @@ export const TEMPLATES: Template[] = [
     build: apartment,
   },
   { id: 'house', name: 'Family house', description: 'Two floors with a staircase', build: house },
+  {
+    id: 'attic',
+    name: 'Attic flat',
+    description: 'Sloped ceilings and roof windows',
+    build: attic,
+  },
 ];

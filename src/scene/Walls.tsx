@@ -1,10 +1,12 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group } from 'three';
-import { dot, leftOf, sub } from '../model/geometry';
+import { atticOf, profile } from '../model/attic';
+import { distance, dot, leftOf, lerp, sub } from '../model/geometry';
 import { SLAB } from '../model/home';
+import { LIFT } from '../model/roof';
 import { topology, type WallOutline } from '../model/topology';
-import type { Design, Opening, Side, Wall } from '../model/types';
+import type { Design, Opening, Point, Side, Wall } from '../model/types';
 import { openingAt, openingPreset } from '../catalog/openings';
 import { placeGhost } from '../store/actions';
 import { useDesign } from '../store/design';
@@ -88,9 +90,27 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
     return others.length === 0 || others.some((w) => w.height < wall.height);
   };
   const [endA, endB] = [shows(wall.a), shows(wall.b)];
+  const attic = atticOf(design);
+  /** Its upper edge along a line, a little above the ceiling to leave no gap. */
+  const cut = attic
+    ? (from: Point, to: Point, more = LIFT) =>
+        profile(attic, from, to, wall.height - more).map(([s, y]): [number, number] => [
+          s,
+          y + more,
+        ])
+    : undefined;
   const geometry = useGeometry(
-    () => wallGeometry(a, b, outline, wall.height, openings, [endA, endB]),
-    [a, b, JSON.stringify(outline), wall.height, JSON.stringify(openings), endA, endB],
+    () => wallGeometry(a, b, outline, wall.height, openings, [endA, endB], cut),
+    [
+      a,
+      b,
+      JSON.stringify(outline),
+      wall.height,
+      JSON.stringify(openings),
+      endA,
+      endB,
+      attic && JSON.stringify(attic.planes),
+    ],
   );
   const stubGeometry = useGeometry(
     () => wallGeometry(a, b, outline, STUB_HEIGHT),
@@ -165,8 +185,17 @@ function WallMesh({ design, wall, outline, cutaway, openings, outside }: Props) 
                 points={[
                   [p.x, 0, p.y],
                   [q.x, 0, q.y],
-                  [q.x, wall.height, q.y],
-                  [p.x, wall.height, p.y],
+                  ...(
+                    cut?.(p, q, 0) ?? [
+                      [0, wall.height],
+                      [distance(p, q), wall.height],
+                    ]
+                  )
+                    .map(([s, y]): [number, number, number] => {
+                      const c = lerp(p, q, s! / Math.max(distance(p, q), 1e-6));
+                      return [c.x, y!, c.y];
+                    })
+                    .reverse(),
                 ]}
               />
             );

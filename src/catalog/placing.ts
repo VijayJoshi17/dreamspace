@@ -1,3 +1,4 @@
+import { atticOf } from '../model/attic';
 import {
   add,
   bounds,
@@ -12,8 +13,9 @@ import {
 } from '../model/geometry';
 import { edit, newId } from '../model/operations';
 import { GRID } from '../model/snap';
+import { roofOf } from '../model/roof';
 import { roomShapes, topology } from '../model/topology';
-import type { Design, Item, Point } from '../model/types';
+import type { Design, Home, Item, Point, Roof, Slope } from '../model/types';
 import { itemType, type ItemType } from './furniture';
 
 export function createItem(type: ItemType): Item {
@@ -63,8 +65,8 @@ export function placeItem(design: Design, item: Item, p: Point, tolerance: numbe
     const reach = type.mount === 'wall' ? 1.5 : Math.max(0.15, tolerance);
     placed = backToWall(design, placed, p, reach, tolerance) ?? placed;
   }
-  if (type.mount === 'ceiling') {
-    placed.elevation = Math.max(0, ceilingAt(design, p) - item.height);
+  if (type.mount === 'ceiling' || type.mount === 'roof') {
+    placed = hangUp(design, placed);
   } else if (type.tabletop) {
     placed.elevation = surfaceUnder(design, placed);
   }
@@ -133,7 +135,60 @@ function alignSides(design: Design, item: Item, centre: Point, d: Point, toleran
   return Math.abs(slide) <= Math.max(0.1, tolerance) ? slide : 0;
 }
 
-export function ceilingAt(design: Design, p: Point): number {
+/** Brings something that hangs, or lies in the roof, to the right height where it is. */
+function hangUp(design: Design, item: Item): Item {
+  if (itemType(item.type)?.mount === 'ceiling') {
+    return { ...item, elevation: Math.max(0, headroom(design, item) - item.height) };
+  }
+  const uphill = atticOf(design)?.over(item).rise;
+  const rotation =
+    uphill && slopeAt(design, item) > 0 ? Math.atan2(uphill.x, -uphill.y) : item.rotation;
+  return { ...item, rotation, elevation: ceilingAt(design, item) };
+}
+
+/** How steep the ceiling is at a place: 0 where it is level. */
+export function slopeAt(design: Design, p: Point): number {
+  const attic = atticOf(design);
+  return attic && attic.height(p) < levelAt(design, p) ? attic.steep : 0;
+}
+
+/** Height of the ceiling over all of something. */
+export function headroom(design: Design, item: Item): number {
+  const attic = atticOf(design);
+  const level = ceilingAt(design, item);
+  return attic ? Math.min(level, ...footprint(item).map(attic.height)) : level;
+}
+
+/** Lets the roof come down into the top floor, or makes its ceilings level again. */
+export function slopeCeilings(home: Home, slope: Slope | undefined): Home {
+  const top = home.floors.at(-1)!;
+  const next = { ...top, slope };
+  const floor = edit(next, (draft) => {
+    for (const item of Object.values(next.items)) {
+      const mount = itemType(item.type)?.mount;
+      if (mount === 'ceiling' || mount === 'roof') draft.items[item.id] = hangUp(next, item);
+    }
+  });
+  return { ...home, floors: [...home.floors.slice(0, -1), floor] };
+}
+
+/** Changes the roof of a home, and the ceilings with it where they follow it. */
+export function shapeRoof(home: Home, values: Partial<Roof>): Home {
+  const roof = { ...roofOf(home), ...values };
+  const next = { ...home, roof };
+  const slope = home.floors.at(-1)!.slope;
+  if (!slope) return next;
+  const { type, pitch, turn } = roof;
+  if (type === 'none' || type === 'flat') return slopeCeilings(next, undefined);
+  return slopeCeilings(next, { ...slope, type, pitch, turn });
+}
+
+/** Height of the ceiling at a place. */
+export const ceilingAt = (design: Design, p: Point): number =>
+  Math.min(levelAt(design, p), atticOf(design)?.height(p) ?? Infinity);
+
+/** Height of the level part of the ceiling in the room at a place. */
+export function levelAt(design: Design, p: Point): number {
   const { faces, sides } = topology(design);
   const room = roomShapes(design).find(
     ({ outer, holes }) => contains(outer, p) && !holes.some((h) => contains(h, p)),

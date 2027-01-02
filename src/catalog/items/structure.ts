@@ -24,6 +24,24 @@ export const STRUCTURE: ItemType[] = [
     slots: { treads: slot('Treads', 'oak'), risers: slot('Risers', 'paint', '#efece5') },
   },
   {
+    id: 'roof-window',
+    name: 'Roof window',
+    category: 'Structure',
+    keywords: 'skylight attic loft velux daylight',
+    size: [0.78, 1.18, 0.3],
+    mount: 'roof',
+    passable: true,
+    build: (w, d, h) => {
+      const t = Math.min(0.05, w / 5, d / 5);
+      return [
+        ...[-1, 1].map((k) => box('frame', [(k * (w - t)) / 2, 0, 0], [t, h, d])),
+        ...[-1, 1].map((k) => box('frame', [0, 0, (k * (d - t)) / 2], [w - 2 * t, h, t])),
+        box('glass', [0, h * 0.86, 0], [w - 2 * t, h * 0.06, d - 2 * t]),
+      ];
+    },
+    slots: { frame: slot('Frame', 'paint', '#f4f2ec'), glass: slot('Pane', 'glass') },
+  },
+  {
     id: 'fireplace',
     name: 'Fireplace',
     category: 'Structure',

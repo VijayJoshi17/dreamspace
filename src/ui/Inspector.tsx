@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { itemType } from '../catalog/furniture';
 import { OPENINGS, openingPreset } from '../catalog/openings';
-import { distance } from '../model/geometry';
+import { distance, labelPoint } from '../model/geometry';
 import {
   patch,
   roomWallFinish,
@@ -22,7 +22,9 @@ import {
   updateWall,
   wallLength,
 } from '../model/operations';
-import { DEFAULT_ROOF } from '../model/roof';
+import { shapeRoof, levelAt } from '../catalog/placing';
+import { roomUnder, UPRIGHT } from '../model/attic';
+import { roofOf } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
 import type { Roof, Side } from '../model/types';
 import { formatArea, formatLength } from '../model/units';
@@ -32,7 +34,8 @@ import { useEditor } from '../store/editor';
 import { stepInside, useWalk } from '../store/walk';
 import { FinishPicker } from './FinishPicker';
 import { Ideas } from './Ideas';
-import { LengthField, NumberField } from './NumberField';
+import { LengthField } from './NumberField';
+import { PitchFields, SlopeFields } from './SlopeFields';
 import { ProductFields } from './ProductFields';
 
 const ROOM_NAMES = [
@@ -123,14 +126,13 @@ function Panel({
   );
 }
 
-const ROOFS = { none: 'None', flat: 'Flat', gable: 'Gable', hip: 'Hip' } as const;
+const ROOFS = { none: 'None', flat: 'Flat', gable: 'Gable', hip: 'Hip', shed: 'Single' } as const;
 
 function RoofInspector() {
-  const roof = useDesign((s) => s.home.roof ?? DEFAULT_ROOF);
+  const roof = roofOf(useDesign((s) => s.home));
   const applyHome = useDesign((s) => s.applyHome);
   const setExterior = useEditor((s) => s.setExterior);
-  const change = (values: Partial<Roof>) =>
-    applyHome((home) => ({ ...home, roof: { ...DEFAULT_ROOF, ...home.roof, ...values } }));
+  const change = (values: Partial<Roof>) => applyHome((home) => shapeRoof(home, values));
   return (
     <Panel title="Roof" onClose={() => setExterior(false)}>
       <div className="segmented" role="group" aria-label="Roof shape">
@@ -147,29 +149,21 @@ function RoofInspector() {
       </div>
       {roof.type !== 'none' && (
         <>
-          {roof.type !== 'flat' && (
-            <NumberField
-              label="Pitch"
-              unit="°"
-              value={roof.pitch}
-              min={5}
-              max={70}
-              onChange={(pitch) => change({ pitch })}
-            />
-          )}
+          {roof.type !== 'flat' && <PitchFields />}
           <LengthField
             label="Overhang"
             value={roof.overhang}
             max={2}
             onChange={(overhang) => change({ overhang })}
           />
+          {roof.type !== 'flat' && <SlopeFields />}
           <FinishPicker
             label="Covering"
             use="roof"
             value={roof.finish}
             setHome={(home, finish) => ({
               ...home,
-              roof: { ...DEFAULT_ROOF, ...home.roof, finish },
+              roof: { ...roofOf(home), finish },
             })}
           />
         </>
@@ -251,7 +245,11 @@ function RoomInspector({ id }: { id: string }) {
   const apply = useDesign((s) => s.apply);
   const units = useEditor((s) => s.units);
   const room = design.rooms[id]!;
-  const face = roomShapes(design).find((r) => r.room.id === id)?.face;
+  const shape = roomShapes(design).find((r) => r.room.id === id);
+  const face = shape?.face;
+  const top = useDesign((s) => s.home.floors.at(-1) === s.design);
+  const under =
+    shape && roomUnder(design, id, levelAt(design, labelPoint(shape.outer, shape.holes)));
   return (
     <Panel title="Room">
       <div className="field">
@@ -278,6 +276,12 @@ function RoomInspector({ id }: { id: string }) {
       <dl className="facts">
         <dt>Floor area</dt>
         <dd>{face && formatArea(floorArea(design, face), units)}</dd>
+        {face && under && (
+          <>
+            <dt>At least {formatLength(UPRIGHT, units)} high</dt>
+            <dd>{formatArea(floorArea(design, face) * under.tall, units)}</dd>
+          </>
+        )}
       </dl>
       <p className="hint">Drag the room on the plan to move it with everything in it.</p>
       <button type="button" className="button" onClick={() => stepInside(id)}>
@@ -304,12 +308,15 @@ function RoomInspector({ id }: { id: string }) {
             />
           ),
           Ceiling: (
-            <FinishPicker
-              label="Ceiling"
-              use="wall"
-              value={room.ceiling}
-              set={(d, ceiling) => patch(d, 'rooms', id, { ceiling })}
-            />
+            <>
+              {top && <SlopeFields shape />}
+              <FinishPicker
+                label="Ceiling"
+                use="wall"
+                value={room.ceiling}
+                set={(d, ceiling) => patch(d, 'rooms', id, { ceiling })}
+              />
+            </>
           ),
         }}
       />

@@ -11,6 +11,7 @@ export function PlanItem({ item, className }: { item: Item; className: string })
   if (!type) return null;
   if (isElectrical(item)) return <PlanSymbol item={item} className={className} />;
   const { width, depth } = item;
+  if (type.mount === 'roof') return <PlanRoofWindow item={item} className={className} />;
   return (
     <g
       data-kind="item"
@@ -28,6 +29,29 @@ export function PlanItem({ item, className }: { item: Item; className: string })
         />
       ))}
       <path className="footprint" d={`M${-width / 2} ${-depth / 2}h${width}v${depth}h${-width}Z`} />
+    </g>
+  );
+}
+
+/** Above everything else, so it is only an outline that things below show through. */
+function PlanRoofWindow({ item, className }: { item: Item; className: string }) {
+  const [w, d] = [item.width, item.depth];
+  const outline = `M${-w / 2} ${-d / 2}h${w}v${d}h${-w}Z`;
+  return (
+    <g
+      data-kind="item"
+      data-id={item.id}
+      className={`plan-item ${className}`}
+      transform={`translate(${item.x} ${item.y}) rotate(${(item.rotation * 180) / Math.PI})`}
+    >
+      <title>{itemType(item.type)?.name}</title>
+      <path d={outline} fill="#fff" fillOpacity={0.35} strokeDasharray=".1 .06" />
+      <path
+        d={`M${-w / 2} ${-d / 2}L${w / 2} ${d / 2}M${w / 2} ${-d / 2}L${-w / 2} ${d / 2}`}
+        fill="none"
+        strokeDasharray=".1 .06"
+      />
+      <path className="footprint" d={outline} />
     </g>
   );
 }

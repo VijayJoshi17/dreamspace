@@ -218,6 +218,27 @@ test('plan sockets and switches for a floor', async ({ page }) => {
   await expect(page.locator('.plan-symbol')).toHaveCount(0);
 });
 
+test('let the roof come down into a room', async ({ page }) => {
+  await start(page, /Studio/);
+  await view(page, 'Plan');
+  // A free spot on the floor, between the bed and the bathroom.
+  const room = (await page.locator('.plan-room').first().boundingBox())!;
+  await page.mouse.click(room.x + room.width * 0.5, room.y + room.height * 0.38);
+  await page.getByText('Ceiling', { exact: true }).click({ timeout: 8000 });
+  await page.getByLabel('Sloped ceilings under the roof').check();
+  await expect(page.getByText(/At least 2.00 m high/)).toBeVisible();
+  await page.getByLabel('Pitch').fill('50');
+  await page.getByLabel('Pitch').press('Enter');
+  await page.getByRole('button', { name: 'One', exact: true }).click();
+  await view(page, '3D');
+  await page.getByRole('button', { name: 'Roof', exact: true }).click();
+  await page.getByRole('button', { name: 'Close properties' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
 test('a presentation has pictures, plans and the list', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {

@@ -5,7 +5,8 @@ import { isElectrical } from '../catalog/electrical';
 import { itemType } from '../catalog/furniture';
 import { createItem } from '../catalog/placing';
 import type { Design, Home } from '../model/types';
-import type { Units } from '../model/units';
+import { UPRIGHT } from '../model/attic';
+import { formatLength, type Units } from '../model/units';
 import { PlanSymbol } from './PlanSymbol';
 import { PlanSheet, sheetBounds } from './PlanSheet';
 
@@ -106,6 +107,7 @@ export function PlanPages({ home, units }: { home: Home; units: Units }) {
           <strong>{home.name}</strong>
           <span>{electrical ? `${floor.name}, electrical` : floor.name}</span>
           <span>Scale 1:{scale} on A4</span>
+          {floor.slope && <span>Shaded: less than {formatLength(UPRIGHT, units)} high</span>}
           <span className="scale-bar" style={{ width: size(bar) }}>
             {bar} m
           </span>

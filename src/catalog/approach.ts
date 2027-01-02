@@ -1,12 +1,17 @@
+import { atticOf } from '../model/attic';
 import { add, contains, distance, rotate, sub } from '../model/geometry';
 import { floorElevation } from '../model/home';
 import { roomShapes } from '../model/topology';
-import type { Home } from '../model/types';
+import type { Design, Home, Point } from '../model/types';
 import { itemType } from './furniture';
 import { footprint } from './placing';
 import { standAt, type Walker } from './walking';
 
 export const EYES = 1.62;
+
+/** People bend down where the ceiling is low. */
+export const eyeLevel = (design: Design, p: Point, eyes = EYES) =>
+  Math.max(0.4, Math.min(eyes, (atticOf(design)?.height(p) ?? Infinity) - 0.14));
 
 export interface CloseUp {
   walker: Walker;
@@ -63,7 +68,10 @@ export function approach(home: Home, walker: Walker, id: string, aspect: number)
   const to = sub(item, best.walker);
   const far = Math.max(0.4, Math.hypot(to.x, to.y));
   const middle = floorElevation(home, walker.floor) + item.elevation + item.height / 2;
-  const eyes = clamp(middle - best.walker.feet + far * 0.35, 0.9, EYES);
+  const eyes = Math.min(
+    eyeLevel(design, best.walker),
+    clamp(middle - best.walker.feet + far * 0.35, 0.9, EYES),
+  );
   const pitch = Math.atan2(middle - best.walker.feet - eyes, far);
   const near = Math.max(0.35, Math.hypot(far, middle - best.walker.feet - eyes) - item.depth / 2);
   const tall = Math.max(item.height, Math.max(item.width, item.depth) / aspect) * 1.25;

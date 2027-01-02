@@ -1,3 +1,4 @@
+import { atticOf, UPRIGHT } from '../model/attic';
 import {
   add,
   bounds,
@@ -13,13 +14,14 @@ import {
 } from '../model/geometry';
 import { stairwells } from '../model/home';
 import { alongWall, roomWalls, updateOpening } from '../model/operations';
+import { ROOF_WINDOW, roofOf, type Plane } from '../model/roof';
 import { roomShapes } from '../model/topology';
 import type { Design, Home, Item, Opening, Point, Room } from '../model/types';
 import { formatLength, type Units } from '../model/units';
 import { itemType } from './furniture';
 import { roomKind } from './furnish';
 import { openingPreset } from './openings';
-import { ceilingAt, footprint } from './placing';
+import { ceilingAt, footprint, headroom, slopeAt } from './placing';
 import { isPassage, wallBlocks, type Block } from './walking';
 
 /** Something about a floor that would be a nuisance to live with. */
@@ -229,13 +231,17 @@ interface Obstacle {
 /** Checks one floor of a home for things that do not work in daily life. */
 export function checkFloor(home: Home, floor: Design): Issue[] {
   const below = home.floors[home.floors.indexOf(floor) - 1];
+  const flat = floor === home.floors.at(-1) && ['flat', 'none'].includes(roofOf(home).type);
   const known = checked.get(floor);
-  if (known && known.below === below) return known.issues;
-  const issues = new Checker(floor, below).run();
-  checked.set(floor, { below, issues });
+  if (known && known.below === below && known.flat === flat) return known.issues;
+  const issues = new Checker(floor, below, flat).run();
+  checked.set(floor, { below, flat, issues });
   return issues;
 }
-const checked = new WeakMap<Design, { below: Design | undefined; issues: Issue[] }>();
+const checked = new WeakMap<
+  Design,
+  { below: Design | undefined; flat: boolean; issues: Issue[] }
+>();
 
 class Checker {
   private issues: Issue[] = [];
@@ -249,6 +255,8 @@ class Checker {
   constructor(
     private design: Design,
     private below: Design | undefined,
+    /** Whether there is a flat roof right above. */
+    private flat: boolean,
   ) {
     this.rooms = roomShapes(design);
     this.items = Object.values(design.items).filter((i) => itemType(i.type));
@@ -266,6 +274,8 @@ class Checker {
     this.checkDoors();
     this.checkOverlaps();
     this.checkHeights();
+    this.checkSlopes();
+    this.checkRoofWindows();
     this.checkWindows();
     this.checkFronts();
     this.checkBeds();
@@ -313,9 +323,10 @@ class Checker {
         });
       }
       const kind = roomKind(room.name);
-      const light = openings.some(
-        (o) => o.kind === 'window' || o.style === 'sliding' || o.style === 'glazed',
-      );
+      const light =
+        openings.some(
+          (o) => o.kind === 'window' || o.style === 'sliding' || o.style === 'glazed',
+        ) || this.items.some((i) => i.type === ROOF_WINDOW && contains(outer, i));
       if (!light && (kind === 'bedroom' || kind === 'kids' || kind === 'living')) {
         this.issues.push({
           id: `no-window ${room.id}`,
@@ -553,8 +564,9 @@ class Checker {
 
   private checkHeights() {
     for (const item of this.items) {
-      if (item.type === 'stairs' || !this.roomAt(item)) continue;
-      const ceiling = ceilingAt(this.design, item);
+      const type = itemType(item.type)!;
+      if (item.type === 'stairs' || type.mount === 'roof' || !this.roomAt(item)) continue;
+      const ceiling = headroom(this.design, item);
       const over = item.elevation + item.height - ceiling;
       if (over < 0.01) continue;
       this.issues.push({
@@ -563,6 +575,70 @@ class Checker {
         title: `The ${nameOf(item)} is too tall for this room`,
         text: (units) =>
           `It is ${formatLength(over, units)} higher than the ceiling, which is at ${formatLength(ceiling, units)}`,
+        items: [item.id],
+        areas: [footprint(item)],
+      });
+    }
+  }
+
+  /** Roof windows need the sky right above them. */
+  private checkRoofWindows() {
+    const attic = atticOf(this.design);
+    for (const item of this.items) {
+      if (item.type !== ROOF_WINDOW) continue;
+      const shape = footprint(item);
+      const same = (a: Plane, b: Plane) =>
+        distance(a.rise, b.rise) < 1e-6 && Math.abs(a.base - b.base) < 1e-6;
+      const inSlope =
+        slopeAt(this.design, item) > 0 &&
+        shape.every((p) => slopeAt(this.design, p) > 0 && same(attic!.over(p), attic!.over(item)));
+      if (attic ? inSlope : this.flat) continue;
+      this.issues.push({
+        id: `roof-window ${item.id}`,
+        level: 'problem',
+        title: 'The roof window is not in the slope of the roof',
+        text: () =>
+          attic
+            ? 'Move it to where the ceiling slopes, so that light can come in'
+            : 'Turn on sloped ceilings, or choose a flat roof',
+        items: [item.id],
+        areas: [shape],
+      });
+    }
+  }
+
+  /** What only goes wrong where the ceiling slopes. */
+  private checkSlopes() {
+    const attic = atticOf(this.design);
+    if (!attic) return;
+    for (const o of Object.values(this.design.openings)) {
+      const at = frameOf(this.design, o);
+      const ends = [-1, 1].map((k) => add(at, rotate({ x: (k * o.width) / 2, y: 0 }, at.rotation)));
+      const height = Math.min(...ends.map(attic.height));
+      if (o.sill + o.height <= height + 0.005) continue;
+      this.issues.push({
+        id: `slope ${o.id}`,
+        level: 'problem',
+        title: `A ${o.kind === 'window' ? 'window' : 'door'} reaches into the sloping ceiling`,
+        text: (units) =>
+          `The ceiling is at ${formatLength(height, units)} there, and its top at ${formatLength(o.sill + o.height, units)}`,
+        items: [],
+        opening: o.id,
+        areas: [localBox(at, -o.width / 2, -0.3, o.width / 2, 0.3)],
+      });
+    }
+    const upright = new Set(FRONT.filter((r) => !r.ids.includes('desk')).flatMap((r) => r.ids));
+    for (const item of this.items) {
+      if (!upright.has(item.type) || !this.roomAt(item) || item.type.endsWith('tub')) continue;
+      const feet = add(item, rotate({ x: 0, y: item.depth / 2 + 0.3 }, item.rotation));
+      const height = ceilingAt(this.design, feet);
+      if (height >= 1.9) continue;
+      this.issues.push({
+        id: `bend ${item.id}`,
+        level: 'advice',
+        title: `You cannot stand upright at the ${nameOf(item)}`,
+        text: (units) =>
+          `The ceiling is ${formatLength(height, units)} high in front of it. ${formatLength(UPRIGHT, units)} is comfortable`,
         items: [item.id],
         areas: [footprint(item)],
       });

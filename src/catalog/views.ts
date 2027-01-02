@@ -3,7 +3,7 @@ import { roomShapes } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { standingShapes } from './check';
 import { itemType } from './furniture';
-import { ceilingAt, footprint } from './placing';
+import { ceilingAt, footprint, levelAt } from './placing';
 
 export interface RoomView extends Point {
   /** Zero looks up the plan, like someone walking. */
@@ -42,7 +42,7 @@ export function bestView(design: Design, roomId: string): RoomView | null {
   for (let x = Math.min(...xs) + near; x <= Math.max(...xs); x += 0.25) {
     for (let y = Math.min(...ys) + near; y <= Math.max(...ys); y += 0.25) {
       const p = { x, y };
-      if (!clear(p) || standing.some((s) => contains(s, p))) continue;
+      if (!clear(p) || ceilingAt(design, p) < 1.8 || standing.some((s) => contains(s, p))) continue;
       const seen = [
         ...things.map((i) => ({
           at: sub(i, p),
@@ -83,4 +83,4 @@ export const roomsToShow = (design: Design) =>
       ).length > 1,
   );
 
-export const heightOf = (design: Design, outer: Point[]) => ceilingAt(design, outer[0]!);
+export const heightOf = (design: Design, outer: Point[]) => levelAt(design, outer[0]!);

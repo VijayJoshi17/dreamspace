@@ -40,6 +40,12 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - The sink, hob and fridge get places with worktop beside them, in easy reach of each other
 - Choose fronts and a worktop, and get a list of every cabinet with its width
 
+**Plan an attic**
+
+- Let the roof come down into the top floor, from one, two or all sides, at any pitch
+- Ceilings, walls and gables follow it, and roof windows let the sun in
+- See how much of the floor is at least 2 m high, and what does not fit under the slope
+
 **Plan the electrics**
 
 - Sockets, switches, lights and smoke detectors where beds, desks, screens, worktops and appliances need them, with one click or by hand

@@ -36,6 +36,7 @@ import { selectedItems, useEditor, type Selection } from '../store/editor';
 import { Dimension, ends } from './Dimension';
 import { PlanIssues } from './PlanIssues';
 import { PlanItem } from './PlanItem';
+import { PlanLow } from './PlanLow';
 import { PlanNote } from './PlanNote';
 import { PlanOpening } from './PlanOpening';
 import { PlanCircuits } from './PlanSymbol';
@@ -417,6 +418,7 @@ export function PlanView() {
               fillRule="evenodd"
             />
           ))}
+          <PlanLow design={design} />
           {below && (
             <g className="plan-below">
               {Object.values(below.walls).map((w) => (

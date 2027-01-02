@@ -16,7 +16,7 @@ import type { Design, Item, Opening, Point } from '../model/types';
 import { itemType } from './furniture';
 import { roomKind, type RoomKind } from './furnish';
 import { openingPreset } from './openings';
-import { ceilingAt, createItem, footprint } from './placing';
+import { ceilingAt, createItem, footprint, headroom } from './placing';
 import { isPassage } from './walking';
 
 /** How many double sockets a room should have at least, and how bright it should be in lux. */
@@ -195,6 +195,7 @@ class Wiring {
     );
     if (onOpening) return false;
     const p = this.at({ side, s });
+    if (high > ceilingAt(this.design, p) - 0.05) return false;
     for (const item of this.all) {
       const local = rotate(sub(p, item), -item.rotation);
       const gap = {
@@ -368,8 +369,9 @@ class Wiring {
 
   private hang(type: string, p: Point) {
     const item = createItem(itemType(type)!);
-    const elevation = Math.max(0, ceilingAt(this.design, p) - item.height);
-    this.added.push({ ...item, x: p.x, y: p.y, elevation });
+    const placed = { ...item, x: p.x, y: p.y };
+    const elevation = Math.max(0, headroom(this.design, placed) - item.height);
+    this.added.push({ ...placed, elevation });
   }
 
   /** Adds lights until it is bright enough for what people do here. */
