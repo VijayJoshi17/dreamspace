@@ -14,6 +14,7 @@ import { PLANTS } from './items/plants';
 import { TEXTILES } from './items/textiles';
 import { OUTDOOR } from './items/outdoor';
 import { STRUCTURE } from './items/structure';
+import { ELECTRICAL } from './items/electrical';
 
 export { CATEGORIES } from './parts';
 export type { Category, ItemType, Part, Slot } from './parts';
@@ -34,6 +35,7 @@ export const ITEMS: ItemType[] = [
   ...TEXTILES,
   ...OUTDOOR,
   ...STRUCTURE,
+  ...ELECTRICAL,
 ];
 
 const byId = new Map(ITEMS.map((i) => [i.id, i]));

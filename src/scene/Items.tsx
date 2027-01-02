@@ -3,8 +3,8 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { Plane, Vector3, type Group } from 'three';
 import { itemType, type ItemType } from '../catalog/furniture';
 import { materialOf } from '../catalog/materials';
-import { dot, project, rotate, sub } from '../model/geometry';
-import { topology } from '../model/topology';
+import { contains, dot, project, rotate, sub } from '../model/geometry';
+import { roomShapes, topology } from '../model/topology';
 import type { Design, Item, Point } from '../model/types';
 import { dragItem, grabItem, placeGhostItem, previewItem, toggleItem } from '../store/actions';
 import { selectedItems, useEditor } from '../store/editor';
@@ -42,13 +42,25 @@ interface Props {
 
 export function Items({ design, current, cutaway }: Props) {
   const ghost = useEditor((s) => (current ? s.ghostItem : null));
+  const lights = useEditor((s) => s.lights);
+  // Where the switch was used to turn the lamps off.
+  const dark = roomShapes(design).filter(({ room }) => lights[room.id] === false);
   return (
     <>
       {Object.values(design.items).map((item) => {
         const type = itemType(item.type);
         const wall = cutaway && type?.mount === 'wall' ? outerWallBehind(design, item) : null;
         return (
-          type && <ItemMesh key={item.id} item={item} type={type} wallX={wall?.x} wallY={wall?.y} />
+          type && (
+            <ItemMesh
+              key={item.id}
+              item={item}
+              type={type}
+              wallX={wall?.x}
+              wallY={wall?.y}
+              lit={type.light === undefined || !dark.some(({ outer }) => contains(outer, item))}
+            />
+          )
         );
       })}
       {ghost && itemType(ghost.type) && (
@@ -65,9 +77,10 @@ interface ItemMeshProps {
   type: ItemType;
   wallX?: number;
   wallY?: number;
+  lit: boolean;
 }
 
-const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY }: ItemMeshProps) {
+const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY, lit }: ItemMeshProps) {
   const group = useRef<Group>(null);
   const selected = useEditor((s) => selectedItems(s.selection).includes(item.id));
   const walking = useWalk((s) => s.walker !== null);
@@ -93,7 +106,7 @@ const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY }: ItemMeshPr
         if (useEditor.getState().tool.type === 'select') e.stopPropagation();
       }}
     >
-      <ItemParts item={item} type={type} />
+      <ItemParts item={item} type={type} lit={lit} />
       {selected && !walking && (
         <BoxOutline
           position={[0, item.height / 2, 0]}
@@ -104,7 +117,7 @@ const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY }: ItemMeshPr
   );
 });
 
-function ItemParts({ item, type }: { item: Item; type: ItemType }) {
+function ItemParts({ item, type, lit = true }: { item: Item; type: ItemType; lit?: boolean }) {
   const { width, depth, height } = item;
   const parts = useMemo(
     () => itemGeometries(type, width, depth, height),
@@ -118,7 +131,7 @@ function ItemParts({ item, type }: { item: Item; type: ItemType }) {
       <mesh
         key={slot}
         geometry={geometry}
-        material={materialFor(finish)}
+        material={materialFor(finish, lit)}
         castShadow={opacity === 1 && glow === 0}
         receiveShadow
       />

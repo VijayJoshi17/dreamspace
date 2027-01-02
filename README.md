@@ -6,8 +6,8 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 
 ![A floor plan next to the same home in 3D](docs/images/split.webp)
 
-| Walk through it | See it from outside |
-| --- | --- |
+| Walk through it                                                | See it from outside                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------- |
 | ![Inside the living room at eye height](docs/images/walk.webp) | ![The whole house with a tiled roof](docs/images/roof.webp) |
 
 ## What you can do
@@ -39,6 +39,12 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - Pick a shape, and cabinets in common widths fill the walls of the room, around its doors and windows
 - The sink, hob and fridge get places with worktop beside them, in easy reach of each other
 - Choose fronts and a worktop, and get a list of every cabinet with its width
+
+**Plan the electrics**
+
+- Sockets, switches, lights and smoke detectors where beds, desks, screens, worktops and appliances need them, with one click or by hand
+- See what every room lacks and how bright it will be, and print an electrical plan
+- Inside the home, the light switches work
 
 **Show it to others**
 

@@ -25,7 +25,7 @@ export type Tool =
   | { type: 'item'; item: Item };
 
 /** The catalogue shown beside the tools. */
-export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen';
+export type PanelName = 'doors' | 'windows' | 'furniture' | 'trace' | 'check' | 'kitchen' | 'power';
 
 export type View = 'plan' | 'split' | '3d';
 
@@ -47,6 +47,8 @@ interface EditorStore {
   exterior: boolean;
   /** Time of day in the 3D view, in hours. */
   hour: number;
+  /** Rooms where someone used the switch. Elsewhere lamps go on when it gets dark. */
+  lights: Record<string, boolean>;
   units: Units;
   /** Shows the length of every wall on the plan. */
   lengths: boolean;
@@ -72,6 +74,7 @@ interface EditorStore {
   setCutaway: (cutaway: boolean) => void;
   setExterior: (exterior: boolean) => void;
   setHour: (hour: number) => void;
+  setLight: (room: string, on: boolean) => void;
   setLengths: (lengths: boolean) => void;
   setUnits: (units: Units) => void;
   setTool: (tool: Tool) => void;
@@ -95,6 +98,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   cutaway: true,
   exterior: false,
   hour: 14,
+  lights: {},
   units: savedUnits(),
   lengths: false,
   tool: { type: 'select' },
@@ -111,7 +115,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setView: (view) => set({ view }),
   setCutaway: (cutaway) => set({ cutaway }),
   setExterior: (exterior) => set({ exterior, selection: null }),
-  setHour: (hour) => set({ hour }),
+  // Another time of day is a fresh start for all lamps.
+  setHour: (hour) => set({ hour, lights: {} }),
+  setLight: (room, on) => set({ lights: { ...get().lights, [room]: on } }),
   setLengths: (lengths) => set({ lengths }),
   setUnits: (units) => {
     try {

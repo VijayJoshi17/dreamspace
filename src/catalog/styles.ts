@@ -117,7 +117,7 @@ const METAL_PARTS = ['handles', 'legs', 'metal', 'frame', 'rail'];
 
 function dress(item: Item, style: Style): Item {
   const type = itemType(item.type);
-  if (!type || ['Plants', 'Outdoor'].includes(type.category)) return item;
+  if (!type || ['Plants', 'Outdoor', 'Electrical'].includes(type.category)) return item;
   const finishes = { ...item.finishes };
   for (const [slot, { finish }] of Object.entries(type.slots)) {
     if (WOODS.includes(finish.material) && slot !== 'logs') {

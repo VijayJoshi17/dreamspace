@@ -1,5 +1,6 @@
 import { Maximize, Minus, Plus, RulerDimensionLine } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { isElectrical } from '../catalog/electrical';
 import { footprint } from '../catalog/placing';
 import { finishColor, lighten } from '../catalog/materials';
 import { openingAt, openingPreset, wallNear } from '../catalog/openings';
@@ -19,7 +20,7 @@ import { moveRoom, snapRoomShift } from '../model/moveRoom';
 import { snapPoint, snapWallShift, type Snap } from '../model/snap';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import { moveTrace } from '../model/trace';
-import type { Design, Point } from '../model/types';
+import type { Design, Item, Point } from '../model/types';
 import { formatArea, formatLength, parseLength } from '../model/units';
 import {
   addNote,
@@ -37,6 +38,7 @@ import { PlanIssues } from './PlanIssues';
 import { PlanItem } from './PlanItem';
 import { PlanNote } from './PlanNote';
 import { PlanOpening } from './PlanOpening';
+import { PlanCircuits } from './PlanSymbol';
 import { PlanWalker } from './PlanWalker';
 import { useViewport } from './useViewport';
 
@@ -44,6 +46,9 @@ import { useViewport } from './useViewport';
 const SNAP_PIXELS = 12;
 /** Movement below this is a click, not a drag. */
 const DRAG_PIXELS = 4;
+
+/** What is drawn on top of what. Symbols have to stay visible. */
+const layer = (i: Item) => (isElectrical(i) ? 1000 : 0) + i.elevation + i.height;
 
 const path = (points: Point[]) => `M${points.map((p) => `${p.x} ${p.y}`).join('L')}Z`;
 
@@ -88,6 +93,7 @@ export function PlanView() {
     setGhost,
     setGhostItem,
   } = useEditor();
+  const wiring = useEditor((s) => s.panel === 'power');
   const [cursor, setCursor] = useState<Snap | null>(null);
   const [typed, setTyped] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
@@ -367,7 +373,7 @@ export function PlanView() {
     <div className="plan">
       <svg
         ref={svg}
-        className={`plan-canvas tool-${tool.type}`}
+        className={`plan-canvas tool-${tool.type}${wiring ? ' wiring' : ''}`}
         role="application"
         aria-label="Floor plan"
         onPointerDown={onPointerDown}
@@ -424,7 +430,7 @@ export function PlanView() {
             </g>
           )}
           {Object.values(design.items)
-            .sort((i, j) => i.elevation + i.height - (j.elevation + j.height))
+            .sort((i, j) => layer(i) - layer(j))
             .map((item) => (
               <PlanItem
                 key={item.id}
@@ -432,6 +438,7 @@ export function PlanView() {
                 className={isSelected('item', item.id) ? 'selected' : ''}
               />
             ))}
+          {wiring && <PlanCircuits design={design} />}
           {Object.values(design.walls).map((w) => (
             <path
               key={w.id}

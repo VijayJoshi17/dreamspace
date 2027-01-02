@@ -2,12 +2,12 @@
 
 ## What exists
 
-| Project | Stack | What we take from it |
-| --- | --- | --- |
-| [Pascal Editor](https://github.com/pascalorg/editor) | React Three Fiber, Zustand, WebGPU | Validates the stack. Needs a WebGPU browser; we stay on WebGL 2 so it runs everywhere. |
-| [blueprint3d](https://github.com/palm/blueprint3d) (several forks) | Plain three.js | Walls joined at shared corners, with rooms derived from them. |
-| [openPlan3D](https://github.com/laanlabs/openPlan3D) | SvelteKit, three.js | Precise 2D plan next to a live 3D view. |
-| Planner 5D, Homestyler, Coohom, Sweet Home 3D | Commercial / desktop | Users draw in 2D and judge in 3D. Accurate measurement and snapping are the usual complaints about the simpler tools. |
+| Project                                                            | Stack                              | What we take from it                                                                                                  |
+| ------------------------------------------------------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [Pascal Editor](https://github.com/pascalorg/editor)               | React Three Fiber, Zustand, WebGPU | Validates the stack. Needs a WebGPU browser; we stay on WebGL 2 so it runs everywhere.                                |
+| [blueprint3d](https://github.com/palm/blueprint3d) (several forks) | Plain three.js                     | Walls joined at shared corners, with rooms derived from them.                                                         |
+| [openPlan3D](https://github.com/laanlabs/openPlan3D)               | SvelteKit, three.js                | Precise 2D plan next to a live 3D view.                                                                               |
+| Planner 5D, Homestyler, Coohom, Sweet Home 3D                      | Commercial / desktop               | Users draw in 2D and judge in 3D. Accurate measurement and snapping are the usual complaints about the simpler tools. |
 
 Forking was considered and rejected: the closest fit (Pascal) is a large
 monorepo tied to WebGPU and Next.js, and the part that matters, the wall and
@@ -25,16 +25,19 @@ room model, is small enough to own and test properly.
 ## Decisions
 
 ### Rendering: three.js through React Three Fiber (WebGL 2)
+
 The editor is mostly UI and state, which React handles well, and the scene maps
 naturally to components. The canvas renders on demand, so an idle editor costs
 no GPU time. The 2D plan is SVG: crisp at any zoom, easy to hit-test and easy to
 test.
 
 ### Walls: a graph with shared points
+
 Walls reference two point ids. Moving a corner moves every wall attached to it,
 and the walls form a planar graph as long as crossings are split on insertion.
 
 ### Rooms: faces of the wall graph
+
 Each wall becomes two directed half-edges. At every point, outgoing edges are
 sorted by angle, and always taking the next one traces the enclosed faces.
 Counter-clockwise faces are rooms; clockwise ones are outer boundaries, which
@@ -42,17 +45,20 @@ become holes when they sit inside another room. After an edit, new faces are
 matched to previous rooms by shared points, so names and finishes survive.
 
 ### Openings: cut while building the wall, not with CSG
+
 Doors and windows are axis-aligned rectangles on a flat wall. Splitting the wall
 face into a grid around them is exact and instant, keeps texture coordinates in
 metres, and avoids the robustness problems of boolean mesh operations.
 
 ### Furniture: parametric parts
+
 A catalogue entry is a function from size to a list of primitive parts, each
 with a material slot. The same list draws the 3D model, the thumbnail and the
 plan symbol, so they cannot disagree. glTF models can be added later as another
 kind of entry.
 
 ### Layout check: measured, not guessed
+
 `src/catalog/check.ts` is a pure function from a floor to a list of findings. It
 grows a strip in front of things until it meets something, sweeps door leaves,
 compares furniture part by part so that chairs may stand under tables, and
@@ -60,6 +66,7 @@ floods a grid of the floor to see which rooms can be reached. The templates and
 one-click furnishing have to pass it in the tests.
 
 ### Kitchens: every arrangement is tried
+
 `catalog/kitchen.ts` takes the longest free stretch of each wall, then tries all
 places for the fridge, the sink and the hob and scores them: worktop beside each,
 the walk between them, the sink at a window and the hob away from it. The gaps are
@@ -67,20 +74,33 @@ filled with the fewest cabinets that fit exactly. The result is ordinary furnitu
 so everything else in the app works with it. Its tests run the layout check on
 every plan.
 
+### Electrics: ordinary items with a symbol
+
+Sockets, switches and downlights are catalogue items on a wall or ceiling, so
+placing, undo, saving and the shopping list work as for furniture. On the plan
+they are drawn as symbols, larger than they are. `catalog/electrical.ts` knows what
+each kind of room and piece of furniture needs, reports what is missing and adds it.
+Its amounts are common recommendations, not the rules of any country, and its notes
+stay out of the layout check. Running it twice adds nothing.
+
 ### Versions: homes of their own
+
 A version is a complete home that remembers which one it came from. That keeps
 saving, syncing, sharing and undo as they are, and any two homes can be compared.
 
 ### State: Zustand with snapshot history
+
 Documents are immutable, so undo is a list of references. Dragging updates the
 document live but records a single history step.
 
 ### Saving: in the browser first, on a server later
+
 The site is static, and homes are kept in IndexedDB. Only `src/store/storage.ts`
 knows that: it lists, saves and deletes whole homes, and refuses to overwrite a
 newer copy.
 
 ### Accounts: the browser stays in charge, Supabase keeps a copy
+
 Everything works without an account and without a connection. For those who sign
 in, `src/store/sync.ts` compares the homes here with those online and sends or
 fetches what differs. Each home online has a revision, and a write only succeeds
@@ -100,6 +120,7 @@ for it. Who may see what is decided in the database, by `supabase/schema.sql`.
   `(dx, dy)` runs from point `a` to point `b`.
 
 ## Look and feel
+
 The interface stays quiet so that the home is what stands out. These rules come
 from [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0):
 

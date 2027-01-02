@@ -79,7 +79,7 @@ export const roomsToShow = (design: Design) =>
           contains(outer, i) &&
           !holes.some((h) => contains(h, i)) &&
           footprint(i).length > 0 &&
-          itemType(i.type)?.category !== 'Structure',
+          !['Structure', 'Electrical'].includes(itemType(i.type)?.category ?? ''),
       ).length > 1,
   );
 

@@ -1,12 +1,15 @@
+import { isElectrical } from '../catalog/electrical';
 import { itemType } from '../catalog/furniture';
 import { finishColor, lighten } from '../catalog/materials';
 import { planSymbol } from '../catalog/symbol';
 import type { Item } from '../model/types';
+import { PlanSymbol } from './PlanSymbol';
 
 /** A piece of furniture from above, drawn in metres. */
 export function PlanItem({ item, className }: { item: Item; className: string }) {
   const type = itemType(item.type);
   if (!type) return null;
+  if (isElectrical(item)) return <PlanSymbol item={item} className={className} />;
   const { width, depth } = item;
   return (
     <g

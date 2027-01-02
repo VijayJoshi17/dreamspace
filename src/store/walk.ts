@@ -2,6 +2,10 @@ import { create } from 'zustand';
 import { approach, EYES } from '../catalog/approach';
 import { bestView } from '../catalog/views';
 import { doorsNear, standAt, startWalk, walk, type Walker } from '../catalog/walking';
+import { footprint } from '../catalog/placing';
+import { add, contains, distance, labelPoint, rotate } from '../model/geometry';
+import { floorElevation } from '../model/home';
+import { roomShapes } from '../model/topology';
 import type { Point } from '../model/types';
 import { useDesign } from './design';
 import { useEditor, type View } from './editor';
@@ -37,6 +41,8 @@ interface Goal {
   seconds: number;
   /** Goes step by step, as on stairs, instead of straight there. */
   climb: boolean;
+  /** Where to go after that, one after the other. */
+  next?: Point[];
 }
 
 const STILL = { focus: null, origin: null, eyes: EYES, fov: WIDE, goal: null };
@@ -155,6 +161,38 @@ export function goTo(p: Point) {
   start(to, climb);
 }
 
+/** Goes up the stairs, or down when they are at the top already. */
+export function takeStairs(id: string) {
+  const { walker } = useWalk.getState();
+  const { home } = useDesign.getState();
+  const floor = home.floors.findIndex((f) => f.items[id]);
+  const stairs = home.floors[floor]?.items[id];
+  if (!walker || stairs?.type !== 'stairs') return false;
+  const end = (k: number) =>
+    add(stairs, rotate({ x: 0, y: k * (stairs.depth / 2 + 0.35) }, stairs.rotation));
+  const [foot, top] = [end(1), end(-1)];
+  const up = walker.feet < floorElevation(home, floor) + stairs.elevation + stairs.height / 2;
+  const [first, last] = up ? [foot, top] : [top, foot];
+  // On the stairs already, they only go on.
+  const onStairs = contains(footprint(stairs), walker);
+  start({ ...walker, ...(onStairs ? last : first) }, true);
+  const goal = useWalk.getState().goal!;
+  useWalk.setState({ goal: { ...goal, next: onStairs ? [] : [last] } });
+  return true;
+}
+
+/** Looks into the room, as stairs often end at a wall. */
+function faceRoom(walker: Walker) {
+  const { design } = useDesign.getState();
+  const room = roomShapes(design).find(({ outer }) => contains(outer, walker));
+  if (!room) return;
+  const middle = labelPoint(room.outer, room.holes);
+  if (distance(middle, walker) < 0.5) return;
+  start({ ...walker, heading: headingTo(walker, middle), pitch: -0.08 }, false);
+}
+
+const headingTo = (from: Point, to: Point) => Math.atan2(to.x - from.x, from.y - to.y);
+
 /** Goes to something to see it up close. */
 export function inspect(id: string, aspect: number) {
   const { walker, origin } = useWalk.getState();
@@ -167,6 +205,17 @@ export function inspect(id: string, aspect: number) {
     fov: close.fov,
   });
   return true;
+}
+
+/** Turns the lights in a room on or off. */
+export function flipSwitch(id: string) {
+  const { design } = useDesign.getState();
+  const { lights, hour, setLight } = useEditor.getState();
+  const item = design.items[id];
+  const room = item && roomShapes(design).find(({ outer }) => contains(outer, item))?.room.id;
+  if (!room) return;
+  const dark = hour < 7 || hour > 17.5;
+  setLight(room, !(lights[room] ?? dark));
 }
 
 /** Returns to where they were before they looked at something up close. */
@@ -184,11 +233,23 @@ export function advance(time: number): boolean {
     const gap = { x: goal.to.x - walker.x, y: goal.to.y - walker.y };
     const left = Math.hypot(gap.x, gap.y);
     const k = Math.min(1, (1.7 * time) / Math.max(left, 1e-6));
-    const next = walk(home, walker, { x: gap.x * k, y: gap.y * k });
+    const next = { ...walk(home, walker, { x: gap.x * k, y: gap.y * k }) };
     const moved = Math.hypot(next.x - walker.x, next.y - walker.y);
+    if (goal.next && left > 0.2) {
+      // People look where they go.
+      const turn = headingTo(walker, goal.to) - next.heading;
+      next.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, 5 * time);
+    }
     update(next);
     // Something in the way ends it as well.
-    if (left < 0.05 || moved < 0.2 * time) useWalk.setState({ goal: null });
+    const blocked = moved < 0.2 * time;
+    if (left < 0.05 || blocked) {
+      const [then, ...rest] = (left < 0.6 && goal.next) || [];
+      useWalk.setState({
+        goal: then ? { ...goal, to: { ...goal.to, ...then }, next: rest } : null,
+      });
+      if (!then && goal.next) faceRoom(next);
+    }
     return useWalk.getState().goal !== null;
   }
   const progress = goal.seconds ? Math.min(1, goal.progress + time / goal.seconds) : 1;

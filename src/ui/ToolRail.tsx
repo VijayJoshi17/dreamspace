@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   MousePointer2,
   PenLine,
+  Plug,
   Ruler,
   Square,
   Type,
@@ -24,6 +25,7 @@ const PANELS = [
   { name: 'furniture', label: 'Furnish', icon: Armchair },
   { name: 'doors', label: 'Doors', icon: DoorOpen },
   { name: 'windows', label: 'Windows', icon: Grid2x2 },
+  { name: 'power', label: 'Electrical', icon: Plug },
   { name: 'trace', label: 'Trace', icon: ImageIcon },
   { name: 'check', label: 'Check', icon: ClipboardCheck },
 ] as const;
