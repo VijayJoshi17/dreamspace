@@ -52,6 +52,12 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 - Put dormers in the slope, pointed or wide, for headroom and a window
 - See how much of the floor is at least 2 m high, and what does not fit under the slope
 
+**Plan the building work**
+
+- Compare two versions of a home and see what has to come down (yellow) and what is new (red)
+- Get a list for the builder: metres and square metres of wall, openings to cut or close, doors and windows to fit
+- Print it to scale
+
 **Lay out the garden**
 
 - Draw lawns, terraces, decks, paths, drives, flower beds and ponds, with straight or soft edges

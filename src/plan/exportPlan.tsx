@@ -8,6 +8,9 @@ import type { Design, Home } from '../model/types';
 import { UPRIGHT } from '../model/attic';
 import { formatLength, type Units } from '../model/units';
 import { PlanSymbol } from './PlanSymbol';
+import { RenovationSheet, worksBounds, type Pair } from './RenovationSheet';
+import { WorksLegend, WorksTable } from './WorksTable';
+import { isNothing, pairFloors, worksBetween } from '../catalog/renovation';
 import { PlanSheet, sheetBounds } from './PlanSheet';
 
 /** Room for the drawing on a page of A4 in landscape, in millimetres. */
@@ -24,25 +27,44 @@ function render(content: ReactNode, into: HTMLElement) {
 
 const isDrawn = (floor: Design) => sheetBounds(floor) !== null;
 
+/** What a drawing looks like outside the app. */
+function toSvg(drawing: ReactNode): string {
+  const holder = document.createElement('div');
+  const root = render(drawing, holder);
+  const text = new XMLSerializer().serializeToString(holder.firstElementChild!);
+  root.unmount();
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${text}`;
+}
+
+const pixels = (metres: number) => `${Math.round(metres * 100)}`;
+
+/** The work on one floor between two versions, or null if there is nothing to draw. */
+export function worksSvg(pair: Pair, units: Units): string | null {
+  const box = worksBounds(pair);
+  if (!box) return null;
+  return toSvg(
+    <RenovationSheet
+      {...pair}
+      units={units}
+      width={pixels(box.width)}
+      height={pixels(box.height)}
+    />,
+  );
+}
+
 /** One floor as a vector drawing that other programs can open. */
 export function planSvg(design: Design, units: Units): string {
   const box = sheetBounds(design, true);
   if (!box) throw new Error('There is nothing on this floor yet.');
-  const holder = document.createElement('div');
-  const size = (metres: number) => `${Math.round(metres * 100)}`;
-  const root = render(
+  return toSvg(
     <PlanSheet
       garden
       design={design}
       units={units}
-      width={size(box.width)}
-      height={size(box.height)}
+      width={pixels(box.width)}
+      height={pixels(box.height)}
     />,
-    holder,
   );
-  const text = new XMLSerializer().serializeToString(holder.firstElementChild!);
-  root.unmount();
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${text}`;
 }
 
 export async function planPicture(design: Design, units: Units): Promise<Blob> {
@@ -133,6 +155,48 @@ export function PlanPages({ home, units }: { home: Home; units: Units }) {
     });
   });
 }
+
+/** The work between two versions: every floor that changes, then the list. */
+function WorksPages({ before, after, units }: { before: Home; after: Home; units: Units }) {
+  const pairs = pairFloors(before, after).map((pair) => ({
+    ...pair,
+    works: worksBetween(pair.before, pair.after),
+  }));
+  return (
+    <>
+      {pairs.map((pair) => {
+        const box = worksBounds(pair);
+        if (!box || isNothing(pair.works)) return null;
+        const scale = printScale(box.width, box.height);
+        const size = (metres: number) => `${(metres * 1000) / scale}mm`;
+        return (
+          <section key={pair.after.id}>
+            <RenovationSheet
+              {...pair}
+              units={units}
+              width={size(box.width)}
+              height={size(box.height)}
+            />
+            <footer>
+              <strong>{after.name}</strong>
+              <span>{pair.after.name}, building work</span>
+              <span>Scale 1:{scale} on A4</span>
+              <WorksLegend />
+              <span>{new Date().toLocaleDateString()}</span>
+            </footer>
+          </section>
+        );
+      })}
+      <section className="flow">
+        <h2>Building work</h2>
+        <WorksTable works={pairs.map((p) => p.works)} units={units} />
+      </section>
+    </>
+  );
+}
+
+export const printWorks = (before: Home, after: Home, units: Units) =>
+  printPages(<WorksPages before={before} after={after} units={units} />);
 
 export const printPlans = (home: Home, units: Units) =>
   printPages(<PlanPages home={home} units={units} />);

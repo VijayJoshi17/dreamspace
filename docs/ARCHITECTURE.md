@@ -117,6 +117,13 @@ dormers. How far a dormer goes back and how high it stands follow from the slope
 Only the top floor slopes:
 adding a floor above makes it level again.
 
+### Building work: geometry, not identity
+
+`catalog/renovation.ts` compares where walls are, not which ones they are. Splitting a
+wall gives its parts new ids, but nobody has to build anything for that. A stretch of
+wall is new when no wall of the other version lies on it (within 5 cm), and the same
+the other way round for what comes down. Openings match by place and size.
+
 ### The garden: flat areas in order
 
 Areas on the lowest floor (`Design.areas`) are corners, or a line with a width for a
