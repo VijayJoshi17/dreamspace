@@ -15,6 +15,7 @@ import { addInRoom } from '../store/actions';
 import { useEditor } from '../store/editor';
 import { CheckPanel } from './CheckPanel';
 import { KitchenPanel } from './KitchenPanel';
+import { PowerPanel } from './PowerPanel';
 import { TracePanel } from './TracePanel';
 import { useThumbnail } from './useThumbnail';
 
@@ -32,6 +33,17 @@ export function Catalogue() {
     return (
       <CataloguePanel title="Plan a kitchen">
         <KitchenPanel />
+      </CataloguePanel>
+    );
+  }
+  if (panel === 'power') {
+    return (
+      <CataloguePanel title="Electrical">
+        <PowerPanel
+          tiles={ITEMS.filter((i) => i.category === 'Electrical').map((item) => (
+            <ItemTile key={item.id} item={item} />
+          ))}
+        />
       </CataloguePanel>
     );
   }
@@ -132,6 +144,7 @@ const COVERS: Record<Category, string> = {
   Textiles: 'berber-rug',
   Outdoor: 'adirondack',
   Structure: 'fireplace',
+  Electrical: 'double-socket',
 };
 
 function FurniturePanel() {

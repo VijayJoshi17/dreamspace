@@ -574,12 +574,12 @@ const RECIPES: Record<RoomKind, (p: Planner) => void> = {
   },
 };
 
-/** Replaces what is in a room with furniture that suits it. Stairs stay. */
+/** Replaces what is in a room with furniture that suits it. Stairs and sockets stay. */
 export function furnishRoom(design: Design, roomId: string, kind: RoomKind): Design {
   const shape = roomShapes(design).find((r) => r.room.id === roomId);
   if (!shape) return design;
   const stays = (item: Item) =>
-    itemType(item.type)?.category === 'Structure' ||
+    ['Structure', 'Electrical'].includes(itemType(item.type)?.category ?? '') ||
     !contains(shape.outer, item) ||
     shape.holes.some((h) => contains(h, item));
   const cleared = edit(design, (draft) => {

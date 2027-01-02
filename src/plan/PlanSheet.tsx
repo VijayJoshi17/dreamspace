@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { isElectrical } from '../catalog/electrical';
 import { itemType } from '../catalog/furniture';
 import { finishColor, lighten } from '../catalog/materials';
 import { footprint } from '../catalog/placing';
@@ -8,6 +9,7 @@ import { floorArea, roomShapes, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, type Units } from '../model/units';
 import { PlanItem } from './PlanItem';
+import { PlanCircuits } from './PlanSymbol';
 import { PlanOpening } from './PlanOpening';
 
 const INK = '#1b2a33';
@@ -53,14 +55,16 @@ interface Props {
   /** Size on paper or on screen, such as `120mm`. */
   width: string;
   height: string;
+  /** Shows sockets, switches and lights, with everything else in the background. */
+  electrical?: boolean;
 }
 
 /** A complete drawing of one floor that does not depend on the app. */
-export function PlanSheet({ design, units, width, height }: Props) {
+export function PlanSheet({ design, units, width, height, electrical = false }: Props) {
   const box = sheetBounds(design);
   if (!box) return null;
   const items = Object.values(design.items)
-    .filter((i) => itemType(i.type))
+    .filter((i) => itemType(i.type) && !isElectrical(i))
     .sort((i, j) => i.elevation + i.height - (j.elevation + j.height));
   return (
     <svg
@@ -79,9 +83,11 @@ export function PlanSheet({ design, units, width, height }: Props) {
           fillRule="evenodd"
         />
       ))}
-      {items.map((item) => (
-        <PlanItem key={item.id} item={item} className="" />
-      ))}
+      <g opacity={electrical ? 0.45 : undefined}>
+        {items.map((item) => (
+          <PlanItem key={item.id} item={item} className="" />
+        ))}
+      </g>
       {Object.values(design.walls).map((w) => (
         <path
           key={w.id}
@@ -122,6 +128,16 @@ export function PlanSheet({ design, units, width, height }: Props) {
           );
         })}
       </g>
+      {electrical && (
+        <>
+          <PlanCircuits design={design} />
+          {Object.values(design.items)
+            .filter(isElectrical)
+            .map((item) => (
+              <PlanItem key={item.id} item={item} className="" />
+            ))}
+        </>
+      )}
       {Object.values(design.notes).map((note) =>
         note.kind === 'label' ? (
           <text key={note.id} x={note.x} y={note.y} fontSize={note.size} fontWeight={600}>

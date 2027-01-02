@@ -9,6 +9,7 @@ import { openingPreset } from './openings';
 
 export const GROUPS = [
   'Furniture',
+  'Electrical',
   'Doors and windows',
   'Floors',
   'Walls and ceilings',
@@ -110,7 +111,18 @@ export function quantities(home: Home): Line[] {
         ? JSON.stringify([priceKey, product.name, product.link, product.price, product.owned])
         : priceKey;
       const name = product?.name ?? (sized ? `${type.name}, ${wide} cm` : type.name);
-      count(key, { priceKey, group: 'Furniture', name, unit: 'piece', items: [], product }, 1);
+      count(
+        key,
+        {
+          priceKey,
+          group: type.category === 'Electrical' ? 'Electrical' : 'Furniture',
+          name,
+          unit: 'piece',
+          items: [],
+          product,
+        },
+        1,
+      );
       lines.get(key)!.items!.push(item.id);
     }
     for (const o of Object.values(floor.openings)) {

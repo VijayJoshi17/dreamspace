@@ -67,6 +67,7 @@ export const CATEGORIES = [
   'Textiles',
   'Outdoor',
   'Structure',
+  'Electrical',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 

@@ -1,6 +1,7 @@
 import { floorArea, roomShapes } from '../model/topology';
 import type { Home } from '../model/types';
 import { checkFloor } from './check';
+import { isElectrical } from './electrical';
 import { itemType } from './furniture';
 import { lineCost, quantities, type Line } from './quantities';
 
@@ -36,7 +37,10 @@ export function summarise(home: Home): Summary {
   return {
     area,
     open: Math.max(0, area - taken),
-    pieces: home.floors.reduce((sum, f) => sum + Object.keys(f.items).length, 0),
+    pieces: home.floors.reduce(
+      (sum, f) => sum + Object.values(f.items).filter((i) => !isElectrical(i)).length,
+      0,
+    ),
     cost: lines.reduce((sum, l) => sum + lineCost(l, prices), 0),
     currency,
     unpriced: lines.filter((l) => !l.product?.owned && isUnpriced(l, prices)).length,

@@ -1,8 +1,12 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { ReactNode } from 'react';
+import { isElectrical } from '../catalog/electrical';
+import { itemType } from '../catalog/furniture';
+import { createItem } from '../catalog/placing';
 import type { Design, Home } from '../model/types';
 import type { Units } from '../model/units';
+import { PlanSymbol } from './PlanSymbol';
 import { PlanSheet, sheetBounds } from './PlanSheet';
 
 /** Room for the drawing on a page of A4 in landscape, in millimetres. */
@@ -56,27 +60,59 @@ export function printScale(width: number, height: number): number {
   return SCALES.find((s) => s >= needed) ?? Math.ceil(needed / 500) * 500;
 }
 
+const LEGEND = [
+  'double-socket',
+  'light-switch',
+  'tv-outlet',
+  'cooker-outlet',
+  'downlight',
+  'smoke-detector',
+];
+
+/** What the symbols mean, for those who do not read them every day. */
+function Legend() {
+  return LEGEND.map((id) => {
+    const type = itemType(id)!;
+    const item = { ...createItem(type), y: type.mount === 'wall' ? -0.1 : 0 };
+    return (
+      <span key={id} className="legend">
+        <svg viewBox="-.2 -.15 .4 .3">
+          <PlanSymbol item={item} className="" />
+        </svg>
+        {type.name}
+      </span>
+    );
+  });
+}
+
 /** Every floor on a page of its own, exactly to scale. */
 export function PlanPages({ home, units }: { home: Home; units: Units }) {
-  return home.floors.filter(isDrawn).map((floor) => {
+  return home.floors.filter(isDrawn).flatMap((floor) => {
     const box = sheetBounds(floor)!;
     const scale = printScale(box.width, box.height);
     const size = (metres: number) => `${(metres * 1000) / scale}mm`;
     const bar = [1, 2, 5, 10, 20, 50].find((m) => (m * 1000) / scale > 15) ?? 50;
-    return (
-      <section key={floor.id}>
-        <PlanSheet design={floor} units={units} width={size(box.width)} height={size(box.height)} />
+    const wired = Object.values(floor.items).some(isElectrical);
+    return (wired ? [false, true] : [false]).map((electrical) => (
+      <section key={`${floor.id} ${electrical}`}>
+        <PlanSheet
+          design={floor}
+          units={units}
+          width={size(box.width)}
+          height={size(box.height)}
+          electrical={electrical}
+        />
         <footer>
           <strong>{home.name}</strong>
-          <span>{floor.name}</span>
+          <span>{electrical ? `${floor.name}, electrical` : floor.name}</span>
           <span>Scale 1:{scale} on A4</span>
           <span className="scale-bar" style={{ width: size(bar) }}>
             {bar} m
           </span>
-          <span>{new Date().toLocaleDateString()}</span>
+          {electrical ? <Legend /> : <span>{new Date().toLocaleDateString()}</span>}
         </footer>
       </section>
-    );
+    ));
   });
 }
 

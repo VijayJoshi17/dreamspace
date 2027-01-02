@@ -41,10 +41,10 @@ function textureFor(name: PatternName, use: 'color' | 'relief'): DataTexture {
   return texture;
 }
 
-/** The material for a finish. Shared by everything that uses the same one. */
-export function materialFor(finish: Finish): MeshStandardMaterial {
+/** The material for a finish, shared by everything that uses the same one. */
+export function materialFor(finish: Finish, lit = true): MeshStandardMaterial {
   const color = finishColor(finish);
-  const key = `${finish.material} ${color}`;
+  const key = `${finish.material} ${color}${lit ? '' : ' off'}`;
   const hit = materials.get(key);
   if (hit) return hit;
 
@@ -57,7 +57,7 @@ export function materialFor(finish: Finish): MeshStandardMaterial {
     opacity,
     depthWrite: opacity === 1,
     emissive: new Color(glow ? color : '#000000'),
-    emissiveIntensity: glow,
+    emissiveIntensity: lit ? glow : 0,
     map: pattern ? textureFor(pattern, 'color') : null,
     bumpMap: pattern && relief ? textureFor(pattern, 'relief') : null,
     bumpScale: relief ?? 1,
