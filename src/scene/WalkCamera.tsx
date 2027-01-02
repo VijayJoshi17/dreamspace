@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Raycaster, Vector2, type Object3D, type PerspectiveCamera } from 'three';
+import { eyeLevel } from '../catalog/approach';
 import { itemType } from '../catalog/furniture';
 import { useDesign } from '../store/design';
 import {
@@ -191,7 +192,8 @@ export function WalkCamera() {
     const { walker, eyes: height, fov } = useWalk.getState();
     if (!walker) return;
     // Steps are taken smoothly; other jumps are not.
-    const target = walker.feet + height;
+    const floor = useDesign.getState().home.floors[walker.floor]!;
+    const target = walker.feet + eyeLevel(floor, walker, height);
     const gap = target - (eyes.current ?? target);
     eyes.current =
       Math.abs(gap) > 1.2 || Math.abs(gap) < 0.002 ? target : target - gap * Math.exp(-9 * time);

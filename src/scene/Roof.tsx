@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
-import { Vector3 } from 'three';
-import { outsideFinish, roofFaces } from '../model/roof';
+import { ShapeUtils, Vector2, Vector3 } from 'three';
+import { outsideFinish, ROOF_WINDOW, roofFaces } from '../model/roof';
 import type { Design, Roof as RoofType } from '../model/types';
 import { useEditor } from '../store/editor';
 import { Builder, useGeometry } from './geometry';
@@ -14,21 +14,28 @@ const TRIM = { material: 'paint', color: '#e9e6df' };
 export function Roof({ design, roof }: { design: Design; roof: RoofType }) {
   const select = useEditor((s) => s.select);
   const invalidate = useThree((s) => s.invalidate);
+  const windows = Object.values(design.items).filter((i) => i.type === ROOF_WINDOW);
   const geometry = useGeometry(() => {
     const builder = new Builder();
-    for (const { kind, corners, normal, uvs } of roofFaces(design, roof)) {
-      const points = corners.map((c) => new Vector3(...c));
-      for (let i = 2; i < points.length; i++) {
+    for (const { kind, corners, normal, uvs, holes = [] } of roofFaces(design, roof)) {
+      const points = [...corners, ...holes.flatMap((h) => h.corners)].map((c) => new Vector3(...c));
+      const places = [...uvs, ...holes.flatMap((h) => h.uvs)];
+      // Texture positions are true to size, so the face is cut up in those.
+      const ring = (list: [number, number][]) => list.map(([u, v]) => new Vector2(u, v));
+      for (const [i, j, k] of ShapeUtils.triangulateShape(
+        ring(uvs),
+        holes.map((h) => ring(h.uvs)),
+      ) as [number, number, number][]) {
         builder.triangle(
           KINDS.indexOf(kind),
-          [points[0]!, points[i - 1]!, points[i]!],
-          [uvs[0]!, uvs[i - 1]!, uvs[i]!],
+          [points[i]!, points[j]!, points[k]!],
+          [places[i]!, places[j]!, places[k]!],
           new Vector3(...normal),
         );
       }
     }
     return builder.build();
-  }, [design.points, design.walls, roof.type, roof.pitch, roof.overhang]);
+  }, [design.points, design.walls, JSON.stringify([roof, design.slope, windows])]);
   useEffect(() => invalidate(), [geometry, invalidate]);
 
   return (

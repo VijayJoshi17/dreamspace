@@ -2,8 +2,10 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { Plane, Vector3, type Group } from 'three';
 import { itemType, type ItemType } from '../catalog/furniture';
+import { slopeAt } from '../catalog/placing';
 import { materialOf } from '../catalog/materials';
 import { contains, dot, project, rotate, sub } from '../model/geometry';
+import { ROOF_WINDOW } from '../model/roof';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Item, Point } from '../model/types';
 import { dragItem, grabItem, placeGhostItem, previewItem, toggleItem } from '../store/actions';
@@ -58,6 +60,7 @@ export function Items({ design, current, cutaway }: Props) {
               type={type}
               wallX={wall?.x}
               wallY={wall?.y}
+              tilt={type.mount === 'roof' ? Math.atan(slopeAt(design, item)) : 0}
               lit={type.light === undefined || !dark.some(({ outer }) => contains(outer, item))}
             />
           )
@@ -65,7 +68,9 @@ export function Items({ design, current, cutaway }: Props) {
       })}
       {ghost && itemType(ghost.type) && (
         <group position={[ghost.x, ghost.elevation, ghost.y]} rotation-y={-ghost.rotation}>
-          <ItemParts item={ghost} type={itemType(ghost.type)!} />
+          <group rotation-x={ghost.type === ROOF_WINDOW ? Math.atan(slopeAt(design, ghost)) : 0}>
+            <ItemParts item={ghost} type={itemType(ghost.type)!} />
+          </group>
         </group>
       )}
     </>
@@ -77,10 +82,12 @@ interface ItemMeshProps {
   type: ItemType;
   wallX?: number;
   wallY?: number;
+  /** How far its front leans down. */
+  tilt: number;
   lit: boolean;
 }
 
-const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY, lit }: ItemMeshProps) {
+const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY, tilt, lit }: ItemMeshProps) {
   const group = useRef<Group>(null);
   const selected = useEditor((s) => selectedItems(s.selection).includes(item.id));
   const walking = useWalk((s) => s.walker !== null);
@@ -106,13 +113,15 @@ const ItemMesh = memo(function ItemMesh({ item, type, wallX, wallY, lit }: ItemM
         if (useEditor.getState().tool.type === 'select') e.stopPropagation();
       }}
     >
-      <ItemParts item={item} type={type} lit={lit} />
-      {selected && !walking && (
-        <BoxOutline
-          position={[0, item.height / 2, 0]}
-          size={[item.width + 0.04, item.height + 0.02, item.depth + 0.04]}
-        />
-      )}
+      <group rotation-x={tilt}>
+        <ItemParts item={item} type={type} lit={lit} />
+        {selected && !walking && (
+          <BoxOutline
+            position={[0, item.height / 2, 0]}
+            size={[item.width + 0.04, item.height + 0.02, item.depth + 0.04]}
+          />
+        )}
+      </group>
     </group>
   );
 });

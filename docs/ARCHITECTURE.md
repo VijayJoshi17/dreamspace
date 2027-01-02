@@ -83,6 +83,16 @@ each kind of room and piece of furniture needs, reports what is missing and adds
 Its amounts are common recommendations, not the rules of any country, and its notes
 stay out of the layout check. Running it twice adds nothing.
 
+### Sloped ceilings: the roof decides
+
+A floor can carry the shape of the roof that comes down into it (`Design.slope`).
+`model/roof.ts` turns that into planes, and `model/attic.ts` answers how high the
+ceiling is at any place. Walls, ceilings, gables, furnishing, the layout check and
+the walk all ask it, so they cannot disagree. Ceilings and walls are cut along the
+lines where planes meet. A roof window is an item that lies in the slope, and its
+opening is cut out of both the ceiling and the covering. Only the top floor slopes:
+adding a floor above makes it level again.
+
 ### Versions: homes of their own
 
 A version is a complete home that remembers which one it came from. That keeps

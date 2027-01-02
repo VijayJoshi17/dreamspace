@@ -38,7 +38,9 @@ export function addFloor(home: Home): Home {
       draft.points[wall.b] = below.points[wall.b]!;
     }
   });
-  return { ...home, floors: [...home.floors, normalise(floor)] };
+  // The roof moves up, and the ceilings below it become level.
+  const floors = home.floors.map((f) => (f === below && f.slope ? { ...f, slope: undefined } : f));
+  return { ...home, floors: [...floors, normalise(floor)] };
 }
 
 export function removeFloor(home: Home, id: string): Home {

@@ -9,6 +9,7 @@ import { floorArea, roomShapes, wallPolygon } from '../model/topology';
 import type { Design, Point } from '../model/types';
 import { formatArea, formatLength, type Units } from '../model/units';
 import { PlanItem } from './PlanItem';
+import { PlanLow } from './PlanLow';
 import { PlanCircuits } from './PlanSymbol';
 import { PlanOpening } from './PlanOpening';
 
@@ -83,6 +84,7 @@ export function PlanSheet({ design, units, width, height, electrical = false }: 
           fillRule="evenodd"
         />
       ))}
+      <PlanLow design={design} />
       <g opacity={electrical ? 0.45 : undefined}>
         {items.map((item) => (
           <PlanItem key={item.id} item={item} className="" />

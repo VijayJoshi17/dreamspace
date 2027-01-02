@@ -107,6 +107,17 @@ export const traceSchema = z.object({
   opacity: z.number().min(0).max(1),
 });
 
+/** A roof that comes down into a floor, so that its ceilings slope. */
+export const slopeSchema = z.object({
+  type: z.enum(['gable', 'hip', 'shed']),
+  /** Steepness in degrees. */
+  pitch: z.number().min(5).max(70),
+  /** Quarter turns. */
+  turn: z.number().int().min(0).max(3).optional(),
+  /** Height of the ceiling at the walls where the roof begins. */
+  knee: z.number().min(0.1).max(5),
+});
+
 export const designSchema = z.object({
   id,
   name: z.string().max(120),
@@ -118,12 +129,16 @@ export const designSchema = z.object({
   /** Dimensions and texts on the plan. */
   notes: z.record(id, noteSchema).default({}),
   trace: traceSchema.optional(),
+  /** Only for the floor right under the roof. */
+  slope: slopeSchema.optional(),
 });
 
 export const roofSchema = z.object({
-  type: z.enum(['none', 'flat', 'gable', 'hip']),
+  type: z.enum(['none', 'flat', 'gable', 'hip', 'shed']),
   /** Steepness in degrees. */
   pitch: z.number().min(5).max(70),
+  /** Quarter turns, for the ridge of a gable and the low side of a single slope. */
+  turn: z.number().int().min(0).max(3).optional(),
   /** How far it reaches past the walls. */
   overhang: z.number().min(0).max(2),
   finish: finishSchema,
@@ -160,6 +175,7 @@ export type Item = z.infer<typeof itemSchema>;
 /** One floor of a home: what the editor works on at a time. */
 export type Design = z.infer<typeof designSchema>;
 export type Roof = z.infer<typeof roofSchema>;
+export type Slope = z.infer<typeof slopeSchema>;
 export type Costs = z.infer<typeof costsSchema>;
 export type Home = z.infer<typeof homeSchema>;
 export type Side = 'left' | 'right';

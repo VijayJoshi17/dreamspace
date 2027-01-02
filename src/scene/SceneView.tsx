@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { footprint } from '../catalog/placing';
 import { bounds } from '../model/geometry';
 import { floorElevation, stairwells } from '../model/home';
-import { DEFAULT_ROOF } from '../model/roof';
+import { roofOf } from '../model/roof';
 import type { Design } from '../model/types';
 import { useDesign } from '../store/design';
 import { useEditor } from '../store/editor';
@@ -38,7 +38,7 @@ function Floors({ whole, light }: { whole: boolean; light: Daylight }) {
   const design = useDesign((s) => s.design);
   const cut = useEditor((s) => s.cutaway) && !whole;
   const current = home.floors.indexOf(design);
-  const roof = home.roof ?? DEFAULT_ROOF;
+  const roof = roofOf(home);
   const top = home.floors.length - 1;
   return (whole ? home.floors : home.floors.slice(0, current + 1)).map((floor, i) => {
     const above = i < current || whole ? home.floors[i + 1] : undefined;

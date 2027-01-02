@@ -12,6 +12,7 @@ import {
   sub,
   unit,
 } from '../model/geometry';
+import { atticOf } from '../model/attic';
 import { edit, roomWalls } from '../model/operations';
 import { floorArea, roomShapes, topology, wallPolygon } from '../model/topology';
 import type { Design, Item, Opening, Point } from '../model/types';
@@ -142,6 +143,12 @@ class Planner {
     return !clear || !this.solids.some((s) => overlap(clear, s));
   }
 
+  /** Whether something this high stays below a sloping ceiling. */
+  private below(shape: Point[], height: number): boolean {
+    const attic = atticOf(this.design);
+    return !attic || shape.every((p) => attic.height(p) >= height + 0.02);
+  }
+
   private add(id: string, at: Place, elevation = 0): Item {
     const item = { ...createItem(itemType(id)!), ...at, elevation };
     this.items.push(item);
@@ -179,9 +186,11 @@ class Planner {
         const front = add(surface, scale(side.normal, depth + clear / 2));
         const space = box({ ...front, rotation: place.rotation }, width, clear);
         const shape = box(place, width, depth);
-        if (!this.fits(shape, space)) continue;
+        if (!this.fits(shape, space) || !this.below(shape, height)) continue;
         if (considerate && this.reserved.some((r) => overlap(shape, r))) continue;
-        const value = score(place, side, at) - (blocked ? 1.5 : 0);
+        // Better where something can also stand on top of it.
+        const low = this.below(shape, height + 0.5) ? 0 : 0.8;
+        const value = score(place, side, at) - (blocked ? 1.5 : 0) - low;
         if (!best || value > best.value + 1e-6) best = { place, value };
       }
     }
@@ -243,7 +252,7 @@ class Planner {
    * towards positive `y`. Chairs may be pushed in under it.
    */
   near(anchor: Item, id: string, x: number, y: number, turn = 0): Item | null {
-    const [width, depth] = itemType(id)!.size;
+    const [width, depth, height] = itemType(id)!.size;
     const at = {
       ...add(anchor, rotate({ x, y }, anchor.rotation)),
       rotation: anchor.rotation + turn,
@@ -253,7 +262,7 @@ class Planner {
       ? shape.every((p) => contains(this.outer, p))
       : this.fits(shape, null, this.shapes.get(anchor)) &&
         (id.includes('chair') || !this.reserved.some((r) => overlap(shape, r)));
-    return free ? this.add(id, at) : null;
+    return free && this.below(shape, height) ? this.add(id, at) : null;
   }
 
   /** Puts something on top of another thing, or on its seat. */
@@ -262,6 +271,9 @@ class Planner {
     const type = itemType(anchor.type)!;
     const top = type.seat ? (type.seat * anchor.height) / type.size[2] : anchor.height;
     const at = add(anchor, rotate({ x, y }, anchor.rotation));
+    const [width, depth, height] = itemType(id)!.size;
+    const shape = box({ ...at, rotation: anchor.rotation }, width, depth);
+    if (!this.below(shape, anchor.elevation + top + height)) return;
     const item = this.add(id, { ...at, rotation: anchor.rotation }, anchor.elevation + top);
     Object.assign(item, size);
   }
@@ -277,10 +289,16 @@ class Planner {
 
   /** Curtains at every window, or a blind where something stands in their way. */
   dressWindows(curtains = true): void {
-    const ceiling = ceilingAt(this.design, this.middle);
     for (const side of this.sides) {
       for (const w of side.windows) {
         const middle = (w.from + w.to) / 2;
+        const ends = [w.from, w.to].map((s) =>
+          ceilingAt(
+            this.design,
+            add(add(side.from, scale(side.along, s)), scale(side.normal, 0.05)),
+          ),
+        );
+        const ceiling = Math.min(...ends);
         const spare = Math.min(w.from, side.length - w.to, 0.25);
         const at = (depth: number): Place => ({
           ...add(add(side.from, scale(side.along, middle)), scale(side.normal, depth / 2 + 0.005)),
@@ -324,7 +342,9 @@ class Planner {
         )
       );
     });
-    if (!blocked) this.add(id, { ...at, rotation: anchor.rotation }, elevation);
+    const shape = box({ ...at, rotation: anchor.rotation }, width, depth);
+    if (!blocked && this.below(shape, elevation + height))
+      this.add(id, { ...at, rotation: anchor.rotation }, elevation);
   }
 
   hang(id: string, p: Point): void {
@@ -345,7 +365,8 @@ class Planner {
             const value = -distance(place, this.middle);
             if (best && value <= best.value) continue;
             const shape = box(place, width + space * 2, depth + space * 2);
-            if (this.fits(shape) && !this.reserved.some((r) => overlap(shape, r))) {
+            const low = this.below(box(place, width, depth), 1.2);
+            if (low && this.fits(shape) && !this.reserved.some((r) => overlap(shape, r))) {
               best = { place, value };
             }
           }

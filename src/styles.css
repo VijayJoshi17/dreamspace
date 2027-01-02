@@ -235,6 +235,10 @@ input {
   box-shadow: var(--shadow);
 }
 
+.inspector > * {
+  flex-shrink: 0;
+}
+
 .inspector header {
   display: flex;
   align-items: center;
@@ -823,10 +827,10 @@ input {
 }
 
 .inspector .segmented button {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  padding: 0 6px;
+  padding: 0 4px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

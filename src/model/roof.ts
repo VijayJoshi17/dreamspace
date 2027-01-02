@@ -1,7 +1,19 @@
-import { add, bounds, cross, distance, dot, leftOf, rotate, scale, sub, unit } from './geometry';
+import {
+  add,
+  bounds,
+  contains,
+  cross,
+  distance,
+  dot,
+  leftOf,
+  rotate,
+  scale,
+  sub,
+  unit,
+} from './geometry';
 import { floorHeight } from './home';
 import { topology } from './topology';
-import type { Design, Point, Roof } from './types';
+import type { Design, Home, Item, Point, Roof, Slope } from './types';
 
 export const DEFAULT_ROOF: Roof = {
   type: 'gable',
@@ -15,11 +27,19 @@ const COVER = 0.16;
 /** Walls this close to lining up are treated as if they did. */
 const ALIGNED = 0.03;
 
-/** A convex area under one simple roof. */
+/** Where walls end inside the structure of the roof, out of sight above a sloped ceiling. */
+export const LIFT = 0.06;
+
+/** A plane that rises from the outside of a wall. */
+interface Rise {
+  from: Point;
+  inwards: Point;
+}
+
+/** A convex area under one simple roof: the lowest of its planes. */
 interface Part {
   outline: Point[];
-  /** Which edges the roof slopes up from. The others end in a gable. */
-  eaves: boolean[];
+  rises: Rise[];
 }
 
 export interface RoofFace {
@@ -29,6 +49,8 @@ export interface RoofFace {
   normal: [number, number, number];
   /** Texture position of each corner in metres. */
   uvs: [number, number][];
+  /** Openings for roof windows. */
+  holes?: Pick<RoofFace, 'corners' | 'uvs'>[];
 }
 
 /** The walls around the outside, and how thick they are. */
@@ -45,35 +67,49 @@ function outside(design: Design) {
 }
 
 /** Divides the home into areas that each get a simple roof, grown by `margin`. */
-function roofParts(design: Design, type: Roof['type'], margin: number): Part[] {
+function roofParts(design: Design, { type, turn = 0 }: Shape, margin: number): Part[] {
   const { edges } = outside(design);
   if (edges.length < 3) return [];
   const [a, b] = edges.reduce((best, e) => (distance(...e) > distance(...best) ? e : best));
-  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  // Whichever wall is the longest, the sides keep their order.
+  const quarter = Math.PI / 2;
+  const turned = Math.atan2(b.y - a.y, b.x - a.x);
+  const angle = turned - Math.round(turned / quarter) * quarter;
   const local = edges.map(([p, q]) => [rotate(p, -angle), rotate(q, -angle)] as const);
+  /** The sides of a rectangle, clockwise from the top, as planes that rise from them. */
+  const risesOf = ({ minX, minY, maxX, maxY }: Box): Rise[] =>
+    [
+      { from: { x: minX - margin, y: minY - margin }, inwards: { x: 0, y: 1 } },
+      { from: { x: maxX + margin, y: minY - margin }, inwards: { x: -1, y: 0 } },
+      { from: { x: maxX + margin, y: maxY + margin }, inwards: { x: 0, y: -1 } },
+      { from: { x: minX - margin, y: maxY + margin }, inwards: { x: 1, y: 0 } },
+    ].map((r) => ({ from: rotate(r.from, angle), inwards: rotate(r.inwards, angle) }));
+  // A single slope goes over the whole home.
+  const single = type === 'shed' && [risesOf(bounds(local.flat())!)[turn]!];
   const square = local.every(
     ([p, q]) => Math.min(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) < ALIGNED,
   );
   if (!square) {
     // Anything else gets one roof over the whole of it, sloping on all sides.
-    const hull = convexHull(edges.flat());
-    return [{ outline: grow(hull, margin), eaves: hull.map(() => true) }];
+    const outline = grow(convexHull(edges.flat()), margin);
+    const rises = outline.map((from, i) => {
+      const along = unit(sub(outline[(i + 1) % outline.length]!, from));
+      return { from, inwards: scale(leftOf(along), -1) };
+    });
+    return [{ outline, rises: single || rises }];
   }
-  return largestRectangles(local).map(({ minX, minY, maxX, maxY }) => {
-    const [x0, x1] = [minX - margin, maxX + margin];
-    const [y0, y1] = [minY - margin, maxY + margin];
-    const along = maxX - minX >= maxY - minY;
+  return largestRectangles(local).map((box) => {
+    const rises = risesOf(box);
+    const along = box.maxX - box.minX >= box.maxY - box.minY !== (turn % 2 === 1);
     return {
-      outline: [
-        { x: x0, y: y0 },
-        { x: x1, y: y0 },
-        { x: x1, y: y1 },
-        { x: x0, y: y1 },
-      ].map((p) => rotate(p, angle)),
-      eaves: type === 'hip' ? [true, true, true, true] : [along, !along, along, !along],
+      outline: rises.map((r) => r.from),
+      rises: single || (type === 'hip' ? rises : rises.filter((_, i) => (i % 2 === 0) === along)),
     };
   });
 }
+
+type Shape = Pick<Roof, 'type' | 'turn'>;
+type Box = NonNullable<ReturnType<typeof bounds>>;
 
 /**
  * All rectangles inside an outline with square corners that cannot be made any
@@ -151,8 +187,8 @@ function grow(outline: Point[], margin: number): Point[] {
   });
 }
 
-/** The part of a polygon where `value` is not positive. `value` must be linear. */
-function clip(polygon: Point[], value: (p: Point) => number): Point[] {
+/** The part of a convex polygon where `value` is not positive. `value` must be linear. */
+export function clip(polygon: Point[], value: (p: Point) => number): Point[] {
   return polygon.flatMap((p, i) => {
     const q = polygon[(i + 1) % polygon.length]!;
     const [v, w] = [value(p), value(q)];
@@ -164,6 +200,36 @@ function clip(polygon: Point[], value: (p: Point) => number): Point[] {
   });
 }
 
+/** The roof of a home, which has the shape of the ceilings where those slope. */
+export function roofOf(home: Home): Roof {
+  const roof = home.roof ?? DEFAULT_ROOF;
+  const slope = home.floors.at(-1)?.slope;
+  return slope ? { ...roof, type: slope.type, pitch: slope.pitch, turn: slope.turn } : roof;
+}
+
+/** A height that changes evenly across the plan. */
+export interface Plane {
+  /** Uphill, as steep as it is. */
+  rise: Point;
+  /** Height at the origin of the plan. */
+  base: number;
+}
+export const heightOn = ({ rise, base }: Plane, p: Point) => base + dot(rise, p);
+
+/** The lower surfaces of a roof, by the area they are over. */
+export function roofPlanes(design: Design, slope: Slope): { outline: Point[]; planes: Plane[] }[] {
+  const { thickness } = outside(design);
+  const steep = Math.tan((slope.pitch * Math.PI) / 180);
+  return roofParts(design, slope, thickness / 2).map(({ outline, rises }) => ({
+    outline,
+    planes: rises.map(({ from, inwards }) => ({
+      rise: scale(inwards, steep),
+      // It has to be as high as the ceiling on the inside of the wall.
+      base: slope.knee - steep * thickness - steep * dot(from, inwards),
+    })),
+  }));
+}
+
 /** Everything to draw for a roof on top of a floor, from the floor's surface up. */
 export function roofFaces(design: Design, roof: Roof): RoofFace[] {
   const { thickness } = outside(design);
@@ -171,17 +237,26 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
   const margin = thickness / 2 + roof.overhang;
   const flat = roof.type === 'flat';
   const slope = flat ? 0 : Math.tan((roof.pitch * Math.PI) / 180);
+  const eaves = design.slope ? design.slope.knee - slope * thickness + LIFT : top;
+  const windows = Object.values(design.items).filter((i) => i.type === ROOF_WINDOW);
   const faces: RoofFace[] = [];
 
-  for (const { outline, eaves } of roofParts(design, roof.type, margin)) {
+  for (const { outline, rises } of roofParts(design, roof, margin)) {
     const lines = outline.map((from, i) => {
       const along = unit(sub(outline[(i + 1) % outline.length]!, from));
       const inwards = scale(leftOf(along), -1);
       return { from, along, inwards, depth: (p: Point) => dot(sub(p, from), inwards) };
     });
-    const sloping = lines.filter((_, i) => eaves[i]);
+    const sloping = rises.map(({ from, inwards }) => ({
+      from,
+      inwards,
+      along: leftOf(inwards),
+      depth: (p: Point) => dot(sub(p, from), inwards),
+    }));
+    const lowest = (p: Point) => Math.min(...sloping.map((l) => l.depth(p)));
+    const under = (p: Point) => eaves + slope * (lowest(p) - roof.overhang);
 
-    for (const line of flat ? lines.slice(0, 1) : sloping) {
+    for (const line of flat ? sloping.slice(0, 1) : sloping) {
       const area = flat
         ? outline
         : sloping.reduce(
@@ -190,24 +265,34 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
             outline,
           );
       if (area.length < 3) continue;
-      const height = (p: Point) => top + slope * (line.depth(p) - roof.overhang);
+      const height = (p: Point) => eaves + slope * (line.depth(p) - roof.overhang);
       const stretch = Math.hypot(1, slope);
-      const uvs = area.map((p): [number, number] => [
+      const uv = (p: Point): [number, number] => [
         dot(sub(p, line.from), line.along),
         line.depth(p) * stretch,
-      ]);
+      ];
+      const surface = (points: Point[], up: number) => ({
+        corners: points.map((p): [number, number, number] => [p.x, height(p) + up, p.y]),
+        uvs: points.map(uv),
+      });
+      /** Where windows go through the surface this far above the ceiling. */
+      const holes = (up: number) =>
+        windows
+          .map((w) => windowHole(w, slope, design.slope ? up + LIFT : up))
+          .filter((hole) => hole.every((p) => contains(area, p)))
+          .map((hole) => surface(hole, up));
       const normal: RoofFace['normal'] = [
         (-line.inwards.x * slope) / stretch,
         1 / stretch,
         (-line.inwards.y * slope) / stretch,
       ];
       faces.push(
-        { kind: 'cover', corners: area.map((p) => [p.x, height(p) + COVER, p.y]), normal, uvs },
+        { kind: 'cover', ...surface(area, COVER), normal, holes: holes(COVER) },
         {
           kind: 'trim',
-          corners: area.map((p) => [p.x, height(p), p.y]),
+          ...surface(area, 0),
           normal: [-normal[0], -normal[1], -normal[2]],
-          uvs,
+          holes: holes(0),
         },
       );
       area.forEach((p, i) => {
@@ -233,39 +318,63 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
         });
       });
     }
+    if (flat) continue;
 
-    // Gables continue the wall below, in line with its outer surface.
+    // Where the roof is higher than the walls, gables continue them, in line
+    // with their outer surface.
     lines.forEach((line, i) => {
-      if (flat || eaves[i]) return;
       const width = distance(line.from, outline[(i + 1) % outline.length]!) - 2 * roof.overhang;
       const at = (s: number) =>
         add(
           line.from,
           add(scale(line.along, roof.overhang + s), scale(line.inwards, roof.overhang)),
         );
-      const corners = [
-        { p: at(0), y: 0 },
-        { p: at(width), y: 0 },
-        { p: at(width / 2), y: (slope * width) / 2 },
-      ];
+      // A tall sheet, cut off by the roof and by the top of the wall.
+      const high = top + slope * width + 100;
+      const gable = sloping.reduce(
+        (rest, l) => clip(rest, (c) => c.y - (eaves + slope * (l.depth(at(c.x)) - roof.overhang))),
+        [
+          { x: 0, y: top },
+          { x: width, y: top },
+          { x: width, y: high },
+          { x: 0, y: high },
+        ],
+      );
+      if (gable.length < 3 || under(at(width / 2)) < top + 0.001) return;
       faces.push({
         kind: 'gable',
-        corners: corners.map(({ p, y }) => [p.x, top + y, p.y]),
+        corners: gable.map(({ x, y }) => [at(x).x, y, at(x).y]),
         normal: [-line.inwards.x, 0, -line.inwards.y],
-        uvs: [
-          [0, 0],
-          [width, 0],
-          [width / 2, (slope * width) / 2],
-        ],
+        uvs: gable.map(({ x, y }) => [x, y - top]),
       });
     });
   }
   return faces;
 }
 
+/** The type of item that makes an opening in the roof. */
+export const ROOF_WINDOW = 'roof-window';
+
+/**
+ * The opening for a roof window on the plan, in a surface this far straight
+ * above the ceiling. Windows lie in the slope with their front downhill.
+ */
+export function windowHole(window: Item, slope: number, up = 0): Point[] {
+  const angle = Math.atan(slope);
+  const [w, d] = [window.width / 2 - 0.03, (window.depth / 2 - 0.03) * Math.cos(angle)];
+  // The window leans, so higher up it is further downhill.
+  const shift = up * Math.cos(angle) * Math.sin(angle);
+  return [
+    { x: -w, y: -d + shift },
+    { x: w, y: -d + shift },
+    { x: w, y: d + shift },
+    { x: -w, y: d + shift },
+  ].map((p) => add(window, rotate(p, window.rotation)));
+}
+
 /** The surface to be covered, in square metres. */
 export function roofArea(design: Design, roof: Roof): number {
-  const parts = roofParts(design, roof.type, outside(design).thickness / 2 + roof.overhang);
+  const parts = roofParts(design, roof, outside(design).thickness / 2 + roof.overhang);
   const box = bounds(parts.flatMap((p) => p.outline));
   if (!box) return 0;
   // Parts overlap, so count slices that are in any of them.
