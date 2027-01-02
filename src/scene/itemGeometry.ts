@@ -14,12 +14,40 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ItemType, Part } from '../catalog/furniture';
 
-function partGeometry({ shape, size: [w, h, d], round = 0, taper = 1, at, turn }: Part) {
+/** A convex shape in z and y, extruded along x. */
+function prism(width: number, side: [number, number][]) {
+  const area = side.reduce((sum, [z, y], i) => {
+    const [z1, y1] = side[(i + 1) % side.length]!;
+    return sum + z * y1 - z1 * y;
+  }, 0);
+  // Counter-clockwise when seen from the left.
+  const ring = area > 0 ? side : [...side].reverse();
+  const at = (x: number, [z, y]: [number, number]) => [(x * width) / 2, y, z];
+  const positions: number[] = [];
+  for (let i = 1; i < ring.length - 1; i++) {
+    const [a, b, c] = [ring[0]!, ring[i]!, ring[i + 1]!];
+    positions.push(...at(-1, a), ...at(-1, b), ...at(-1, c));
+    positions.push(...at(1, a), ...at(1, c), ...at(1, b));
+  }
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length]!;
+    positions.push(...at(-1, p), ...at(1, p), ...at(1, q));
+    positions.push(...at(-1, p), ...at(1, q), ...at(-1, q));
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function partGeometry({ shape, size: [w, h, d], round = 0, taper = 1, at, turn, side }: Part) {
   let geometry: BufferGeometry;
   if (shape === 'box') {
     const radius = Math.min(round, w / 2, h / 2, d / 2);
     geometry =
       radius > 0.002 ? new RoundedBoxGeometry(w, h, d, 3, radius) : new BoxGeometry(w, h, d);
+  } else if (shape === 'prism') {
+    geometry = prism(w, side ?? []);
   } else if (shape === 'cylinder') {
     geometry = new CylinderGeometry(taper / 2, 0.5, h, Math.max(w, d) > 0.1 ? 32 : 12).scale(
       w,

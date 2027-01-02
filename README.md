@@ -49,6 +49,7 @@ It runs entirely in the browser. No account is needed: your homes stay on your o
 
 - Let the roof come down into the top floor, from one, two or all sides, at any pitch
 - Ceilings, walls and gables follow it, and roof windows let the sun in
+- Put dormers in the slope, pointed or wide, for headroom and a window
 - See how much of the floor is at least 2 m high, and what does not fit under the slope
 
 **Follow the sun**

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { ShapeUtils, Vector2, Vector3 } from 'three';
+import { isDormer } from '../model/dormer';
 import { outsideFinish, ROOF_WINDOW, roofFaces } from '../model/roof';
 import type { Design, Roof as RoofType } from '../model/types';
 import { useEditor } from '../store/editor';
@@ -14,7 +15,7 @@ const TRIM = { material: 'paint', color: '#e9e6df' };
 export function Roof({ design, roof }: { design: Design; roof: RoofType }) {
   const select = useEditor((s) => s.select);
   const invalidate = useThree((s) => s.invalidate);
-  const windows = Object.values(design.items).filter((i) => i.type === ROOF_WINDOW);
+  const windows = Object.values(design.items).filter((i) => i.type === ROOF_WINDOW || isDormer(i));
   const geometry = useGeometry(() => {
     const builder = new Builder();
     for (const { kind, corners, normal, uvs, holes = [] } of roofFaces(design, roof)) {

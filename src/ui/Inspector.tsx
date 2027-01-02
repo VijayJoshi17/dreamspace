@@ -23,8 +23,9 @@ import {
   updateOpening,
   updateWall,
 } from '../model/operations';
-import { shapeRoof, levelAt } from '../catalog/placing';
+import { shapeRoof, levelAt, resizeItem } from '../catalog/placing';
 import { roomUnder, UPRIGHT } from '../model/attic';
+import { isDormer } from '../model/dormer';
 import { roofOf } from '../model/roof';
 import { floorArea, roomShapes, topology } from '../model/topology';
 import type { Roof, Side } from '../model/types';
@@ -494,20 +495,24 @@ function ItemInspector({ id }: { id: string }) {
       value={item[key]}
       min={0.01}
       max={12}
-      onChange={(value) => change({ [key]: value })}
+      onChange={(value) => apply((d) => resizeItem(d, id, { [key]: value }))}
     />
   );
   return (
     <Panel title={item.product?.name ?? type?.name ?? 'Item'} removable>
       {size('width', 'Width')}
-      {size('depth', 'Depth')}
+      {!isDormer(item) && size('depth', 'Depth')}
       {size('height', 'Height')}
-      <LengthField
-        label="Above floor"
-        value={item.elevation}
-        max={12}
-        onChange={(elevation) => change({ elevation })}
-      />
+      {isDormer(item) ? (
+        <p className="hint">Drag it up or down the slope. How far it goes back follows the roof.</p>
+      ) : (
+        <LengthField
+          label="Above floor"
+          value={item.elevation}
+          max={12}
+          onChange={(elevation) => change({ elevation })}
+        />
+      )}
       <ArrangeButtons />
       <ProductFields key={id} item={item} />
       {type && (

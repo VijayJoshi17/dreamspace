@@ -11,6 +11,7 @@ import {
   sub,
   unit,
 } from './geometry';
+import { dormersOf, type Dormer } from './dormer';
 import { runOf, type Run } from './curve';
 import { floorHeight } from './home';
 import { topology } from './topology';
@@ -254,6 +255,7 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
   const slope = flat ? 0 : Math.tan((roof.pitch * Math.PI) / 180);
   const eaves = design.slope ? design.slope.knee - slope * thickness + LIFT : top;
   const windows = Object.values(design.items).filter((i) => i.type === ROOF_WINDOW);
+  const dormers = dormersOf(design);
   const faces: RoofFace[] = [];
   const curved = outside(design).walls.some((w) => w.curve);
 
@@ -292,11 +294,24 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
         uvs: points.map(uv),
       });
       /** Where windows go through the surface this far above the ceiling. */
-      const holes = (up: number) =>
-        windows
+      const opened = dormers
+        .filter((d) => contains(area, d.item))
+        // The roof is open up to where the dormer's own roof meets it.
+        .map((d) =>
+          d.planes.reduce(
+            (rest, plane) => clip(rest, (p) => height(p) - heightOn(plane, p)),
+            d.outline,
+          ),
+        );
+      const holes = (up: number) => [
+        ...opened
+          .filter((hole) => hole.length > 2 && hole.every((p) => contains(area, p)))
+          .map((hole) => surface(hole, up)),
+        ...windows
           .map((w) => windowHole(w, slope, design.slope ? up + LIFT : up))
           .filter((hole) => hole.every((p) => contains(area, p)))
-          .map((hole) => surface(hole, up));
+          .map((hole) => surface(hole, up)),
+      ];
       const normal: RoofFace['normal'] = [
         (-line.inwards.x * slope) / stretch,
         1 / stretch,
@@ -311,6 +326,9 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
           holes: holes(0),
         },
       );
+      for (const d of dormers) {
+        if (contains(area, d.item)) faces.push(...dormerRoof(d, (p) => height(p) + COVER));
+      }
       area.forEach((p, i) => {
         const q = area[(i + 1) % area.length]!;
         const edge = lines.find((l) => Math.max(Math.abs(l.depth(p)), Math.abs(l.depth(q))) < 1e-6);
@@ -386,6 +404,58 @@ export function roofFaces(design: Design, roof: Roof): RoofFace[] {
     });
   }
   return faces;
+}
+
+/** The roof of a dormer, as far as it is above the roof it stands on. */
+function dormerRoof({ cover, planes }: Dormer, roof: (p: Point) => number): RoofFace[] {
+  return planes.flatMap((plane) => {
+    const height = (p: Point) => heightOn(plane, p);
+    const area = planes.reduce(
+      (rest, other) => (other === plane ? rest : clip(rest, (p) => height(p) - heightOn(other, p))),
+      clip(cover, (p) => roof(p) - height(p) - COVER),
+    );
+    if (area.length < 3) return [];
+    const steep = Math.hypot(plane.rise.x, plane.rise.y);
+    const uphill = unit(plane.rise);
+    const along = leftOf(uphill);
+    const length = Math.hypot(1, steep);
+    const surface = (up: number) => ({
+      corners: area.map((p): [number, number, number] => [p.x, height(p) + up, p.y]),
+      uvs: area.map((p): [number, number] => [dot(p, along), dot(p, uphill) * length]),
+    });
+    const normal: RoofFace['normal'] = [-plane.rise.x / length, 1 / length, -plane.rise.y / length];
+    const faces: RoofFace[] = [
+      { kind: 'cover', ...surface(COVER), normal },
+      { kind: 'trim', ...surface(0.004), normal: [-normal[0], -normal[1], -normal[2]] },
+    ];
+    cover.forEach((a, i) => {
+      const d = unit(sub(cover[(i + 1) % cover.length]!, a));
+      const out = leftOf(d);
+      const on = (p: Point) => Math.abs(dot(sub(p, a), out)) < 1e-6;
+      area.forEach((p, k) => {
+        const q = area[(k + 1) % area.length]!;
+        if (!on(p) || !on(q)) return;
+        const width = distance(p, q);
+        faces.push({
+          kind: 'trim',
+          corners: [
+            [p.x, height(p), p.y],
+            [q.x, height(q), q.y],
+            [q.x, height(q) + COVER, q.y],
+            [p.x, height(p) + COVER, p.y],
+          ],
+          normal: [out.x, 0, out.y],
+          uvs: [
+            [0, 0],
+            [width, 0],
+            [width, COVER],
+            [0, COVER],
+          ],
+        });
+      });
+    });
+    return faces;
+  });
 }
 
 /** The type of item that makes an opening in the roof. */

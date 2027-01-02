@@ -60,7 +60,7 @@ export function Items({ design, current, cutaway }: Props) {
               type={type}
               wallX={wall?.x}
               wallY={wall?.y}
-              tilt={type.mount === 'roof' ? Math.atan(slopeAt(design, item)) : 0}
+              tilt={item.type === ROOF_WINDOW ? Math.atan(slopeAt(design, item)) : 0}
               lit={type.light === undefined || !dark.some(({ outer }) => contains(outer, item))}
             />
           )

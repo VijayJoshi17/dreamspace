@@ -297,6 +297,34 @@ test('let the roof come down into a room', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
+test('a dormer gives an attic more headroom', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Attic flat/ }).click();
+  await view(page, 'Plan');
+  await expect(page.locator('.plan-item title', { hasText: /ormer$/ })).toHaveCount(2);
+  const room = page.locator('[data-kind="room"]').first();
+  /** Clicks in the living room, in metres from its corner. */
+  const clickAt = async (x: number, y: number) => {
+    const box = (await room.boundingBox())!;
+    await page.mouse.click(box.x + (box.width * x) / 5.8, box.y + (box.height * y) / 6.6);
+  };
+  await clickAt(4.6, 3.3);
+  const high = page.locator('dt', { hasText: 'At least 2.00 m high' }).locator('+ dd');
+  await expect(high).toBeVisible();
+  const before = parseFloat((await high.textContent())!);
+  await page.getByText('Ceiling', { exact: true }).click();
+  await page.getByRole('button', { name: 'Dormer', exact: true }).click();
+  await clickAt(4.7, 1.2);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.plan-item title', { hasText: /ormer$/ })).toHaveCount(3);
+  await clickAt(4.6, 3.3);
+  await expect(high).toBeVisible();
+  expect(parseFloat((await high.textContent())!)).toBeGreaterThan(before);
+  await view(page, '3D');
+  await page.getByRole('button', { name: 'Roof', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Roof' })).toBeVisible();
+});
+
 test('a presentation has pictures, plans and the list', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {

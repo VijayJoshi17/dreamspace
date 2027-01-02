@@ -1,6 +1,9 @@
 import { fireplace, roundColumn, squareColumn, stairs } from '../builders';
+import { CHEEK, dormerWindow, eavesOf } from '../../model/dormer';
 import {
   type ItemType,
+  type Part,
+  SIDES,
   ball,
   box,
   disc,
@@ -12,6 +15,81 @@ import {
   tube,
   white,
 } from '../parts';
+
+/** The walls and the window of a dormer. Its roof belongs to the roof of the home. */
+const dormer =
+  (pointed: boolean): ItemType['build'] =>
+  (w, d, h) => {
+    const eaves = eavesOf(pointed, w, h);
+    const window = dormerWindow(w, eaves);
+    const t = Math.min(CHEEK, w / 6, d / 4);
+    const z = (d - t) / 2;
+    const top = window.sill + window.height;
+    const f = Math.min(0.05, window.width / 6, window.height / 6);
+    // The roof it stands on runs in a straight line from the bottom of its
+    // front. Just above the ceiling there, so that the two do not flicker.
+    const gap = 0.004;
+    const reach = (pointed ? eaves : h) - gap;
+    const cheek: [number, number][] = [
+      [d / 2, gap],
+      [d / 2, eaves],
+      [d / 2 - (reach * d) / h, reach + gap],
+    ];
+    /** A piece of the front, cut off below along the slope. */
+    const front = (x: number, width: number, high: number): Part => ({
+      shape: 'prism',
+      slot: 'walls',
+      at: [x, 0, 0],
+      size: [width, high, t],
+      side: [
+        [d / 2, gap],
+        [d / 2, high],
+        [d / 2 - t, high],
+        [d / 2 - t, Math.min(high * 0.9, gap + (t * h) / d)],
+      ],
+    });
+    return [
+      ...SIDES.map((k) => front((k * (w - window.side)) / 2, window.side, eaves)),
+      front(0, window.width, window.sill),
+      box('walls', [0, top, z], [window.width, eaves - top, t]),
+      ...SIDES.map((k): Part => ({
+        shape: 'prism',
+        slot: 'walls',
+        at: [(k * (w - t)) / 2, 0, 0],
+        size: [t, h, d],
+        side: cheek,
+      })),
+      ...(pointed
+        ? [
+            {
+              shape: 'prism',
+              slot: 'walls',
+              at: [0, 0, z],
+              size: [t, h, w],
+              turn: [0, Math.PI / 2, 0],
+              side: [
+                [-w / 2, eaves],
+                [w / 2, eaves],
+                [0, h],
+              ],
+            } satisfies Part,
+          ]
+        : []),
+      ...spread(w > 1.1 ? 2 : 1, window.width).flatMap(({ x, width }) => [
+        ...SIDES.map((k) =>
+          box('frame', [x + (k * (width - f)) / 2, window.sill, z], [f, window.height, 0.06]),
+        ),
+        ...[window.sill, top - f].map((y) => box('frame', [x, y, z], [width - 2 * f, f, 0.06])),
+        box('glass', [x, window.sill + f, z], [width - 2 * f, window.height - 2 * f, 0.02]),
+      ]),
+    ];
+  };
+
+const dormerSlots = {
+  walls: slot('Walls', 'paint', '#f2efe9'),
+  frame: slot('Frame', 'paint', '#f4f2ec'),
+  glass: slot('Pane', 'glass'),
+};
 
 export const STRUCTURE: ItemType[] = [
   {
@@ -40,6 +118,28 @@ export const STRUCTURE: ItemType[] = [
       ];
     },
     slots: { frame: slot('Frame', 'paint', '#f4f2ec'), glass: slot('Pane', 'glass') },
+  },
+  {
+    id: 'dormer',
+    name: 'Dormer',
+    category: 'Structure',
+    keywords: 'attic loft roof window gable',
+    size: [1.5, 1.8, 1.5],
+    mount: 'roof',
+    passable: true,
+    build: dormer(true),
+    slots: dormerSlots,
+  },
+  {
+    id: 'shed-dormer',
+    name: 'Wide dormer',
+    category: 'Structure',
+    keywords: 'attic loft roof window shed flat',
+    size: [2.4, 1.8, 1.5],
+    mount: 'roof',
+    passable: true,
+    build: dormer(false),
+    slots: dormerSlots,
   },
   {
     id: 'fireplace',

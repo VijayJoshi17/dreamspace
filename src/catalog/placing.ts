@@ -14,7 +14,8 @@ import {
 } from '../model/geometry';
 import { edit, newId } from '../model/operations';
 import { GRID } from '../model/snap';
-import { roofOf } from '../model/roof';
+import { isDormer } from '../model/dormer';
+import { heightOn, roofOf } from '../model/roof';
 import { roomShapes, topology } from '../model/topology';
 import type { Design, Home, Item, Point, Roof, Slope } from '../model/types';
 import { itemType, type ItemType } from './furniture';
@@ -147,16 +148,80 @@ function hangUp(design: Design, item: Item): Item {
   if (itemType(item.type)?.mount === 'ceiling') {
     return { ...item, elevation: Math.max(0, headroom(design, item) - item.height) };
   }
+  if (isDormer(item)) return standInRoof(design, item);
   const uphill = atticOf(design)?.over(item).rise;
   const rotation =
     uphill && slopeAt(design, item) > 0 ? Math.atan2(uphill.x, -uphill.y) : item.rotation;
   return { ...item, rotation, elevation: ceilingAt(design, item) };
 }
 
+const isInRoof = (item: Item) => itemType(item.type)?.mount === 'roof';
+
+/** Keeps what is in the roof there after the walls below it have moved. */
+export function settleRoof(before: Design, design: Design): Design {
+  if (!design.slope || (before.points === design.points && before.walls === design.walls)) {
+    return design;
+  }
+  return edit(design, (draft) => {
+    for (const item of Object.values(design.items)) {
+      if (!isInRoof(item)) continue;
+      const hung = hangUp(design, item);
+      const same = (['x', 'y', 'rotation', 'elevation', 'depth'] as const).every(
+        (key) => Math.abs(hung[key] - item[key]) < 1e-6,
+      );
+      if (!same) draft.items[item.id] = hung;
+    }
+  });
+}
+
+/** Changes the size of something, and what follows from it. */
+export function resizeItem(
+  design: Design,
+  id: string,
+  size: Partial<Pick<Item, 'width' | 'depth' | 'height'>>,
+): Design {
+  const item = design.items[id];
+  if (!item) return design;
+  const next = { ...item, ...size };
+  return edit(design, (draft) => {
+    draft.items[id] = isDormer(item) ? hangUp(design, next) : next;
+  });
+}
+
+/** Stands a dormer in the slope, between the low wall and the ridge. */
+function standInRoof(design: Design, item: Item): Item {
+  const main = atticOf(design)?.main;
+  if (!main) return { ...item, elevation: levelAt(design, item) };
+  const plane = main.over(item);
+  const steep = Math.hypot(plane.rise.x, plane.rise.y);
+  const uphill = unit(plane.rise);
+  const depth = item.height / steep;
+  const height = (p: Point, up: number) => heightOn(plane, add(p, scale(uphill, up)));
+  let at: Point = { x: item.x, y: item.y };
+  // Not above the ridge, where the roof comes down again.
+  for (let i = 0; i < 100; i++) {
+    const back = add(at, scale(uphill, depth / 2));
+    if (heightOn(plane, back) - main.height(back) < 0.01) break;
+    at = add(at, scale(uphill, -0.05));
+  }
+  const lowest = design.slope!.knee + 0.05 * steep;
+  const short = lowest - height(at, -depth / 2);
+  if (short > 0) at = add(at, scale(uphill, short / steep));
+  return {
+    ...item,
+    ...at,
+    depth,
+    rotation: Math.atan2(plane.rise.x, -plane.rise.y),
+    elevation: height(at, -depth / 2),
+  };
+}
+
 /** How steep the ceiling is at a place: 0 where it is level. */
 export function slopeAt(design: Design, p: Point): number {
   const attic = atticOf(design);
-  return attic && attic.height(p) < levelAt(design, p) ? attic.steep : 0;
+  if (!attic || attic.height(p) >= levelAt(design, p)) return 0;
+  const { rise } = attic.over(p);
+  return Math.hypot(rise.x, rise.y);
 }
 
 /** Height of the ceiling over all of something. */
@@ -237,7 +302,9 @@ export function shiftItems(design: Design, ids: string[], delta: Point): Design 
   return edit(design, (draft) => {
     for (const id of ids) {
       const item = draft.items[id];
-      if (item) draft.items[id] = { ...item, ...add(item, delta) };
+      if (!item) continue;
+      const moved = { ...item, ...add(item, delta) };
+      draft.items[id] = isInRoof(item) ? hangUp(design, moved) : moved;
     }
   });
 }
@@ -252,7 +319,9 @@ export function turnItems(design: Design, ids: string[], angle: number): Design 
   return edit(design, (draft) => {
     for (const item of items) {
       const at = add(middle, rotate(sub(item, middle), angle));
-      draft.items[item.id] = { ...item, ...at, rotation: item.rotation + angle };
+      const turned = { ...item, ...at, rotation: item.rotation + angle };
+      // The roof decides which way its windows face.
+      draft.items[item.id] = isInRoof(item) ? hangUp(design, turned) : turned;
     }
   });
 }

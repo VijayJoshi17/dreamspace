@@ -227,13 +227,12 @@ function attic(): Home {
     .put('cube-shelf', 5.5, 1.6)
     .put('roof-window', 1.7, 0.9)
     .put('roof-window', 3.3, 0.9)
-    .put('roof-window', 3.3, 5.7)
-    .put('roof-window', 4.9, 5.7)
+    .put('shed-dormer', 4.1, 5.6)
     .put('double-bed', 8.9, 1.6)
     .put('nightstand', 9.7, 2.7)
     .put('table-lamp', 9.7, 2.7)
     .put('chest', 8.4, 3.6)
-    .put('roof-window', 8, 1)
+    .put('dormer', 7.4, 1.1)
     .put('bathtub', 8.9, 6.2)
     .put('toilet', 9.2, 4.2)
     .put('vanity', 7.9, 4.2)
@@ -254,7 +253,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'attic',
     name: 'Attic flat',
-    description: 'Sloped ceilings and roof windows',
+    description: 'Sloped ceilings, dormers and roof windows',
     build: attic,
   },
 ];
