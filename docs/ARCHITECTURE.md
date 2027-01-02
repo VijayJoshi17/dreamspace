@@ -124,6 +124,13 @@ wall gives its parts new ids, but nobody has to build anything for that. A stret
 wall is new when no wall of the other version lies on it (within 5 cm), and the same
 the other way round for what comes down. Openings match by place and size.
 
+### Own pictures: inside the item
+
+A photo is a data URL on the item (`Item.photo`), at most 1024 pixels along a side, so
+it follows the home through undo, copies, files and the online save without a store of
+its own. Only shared links leave it out. Any item type with a slot called `photo` can
+hold one. `scene/Photo.tsx` lays it over that part and crops it instead of stretching it.
+
 ### CAD: the oldest format, written by hand
 
 `plan/dxf.ts` writes DXF R12. Every CAD program reads it, and unlike later versions it

@@ -223,6 +223,44 @@ test('export a drawing for CAD programs', async ({ page }) => {
   await expect(page.getByText('One unit in the drawing is a millimetre.')).toBeVisible();
 });
 
+test('hang a picture of your own', async ({ page }) => {
+  await start(page, /Studio/);
+  await page.getByRole('button', { name: 'Furnish', exact: true }).click();
+  await page.getByRole('searchbox').fill('your picture');
+  await page.getByRole('button', { name: /^Your picture, framed/ }).click();
+  const room = (await page.locator('.plan-room').first().boundingBox())!;
+  await page.mouse.click(room.x + room.width * 0.4, room.y + 12);
+  await expect(page.getByLabel('Width')).toHaveValue('0.50 m');
+  // A tall picture, so the frame has to turn upright.
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [300, 600];
+    canvas.getContext('2d')!.fillRect(0, 0, 300, 300);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await page.getByLabel('Picture for this frame').setInputFiles({
+    name: 'me.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(picture, 'base64'),
+  });
+  await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
+  await expect(page.getByLabel('Height')).toHaveValue('0.50 m');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await view(page, 'Plan');
+  await page.locator('.plan-item', { hasText: 'Your picture' }).click({ force: true });
+  await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible();
+
+  await page.getByLabel('Picture for this frame').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('no picture'),
+  });
+  await expect(page.getByText(/cannot be read/)).toBeVisible();
+  await page.getByRole('button', { name: 'Take out' }).click();
+  await expect(page.getByRole('button', { name: 'Choose a picture' })).toBeVisible();
+});
+
 test('plan a kitchen that fits the room', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Family house/ }).click();

@@ -39,7 +39,9 @@ import { FinishPicker } from './FinishPicker';
 import { Ideas } from './Ideas';
 import { LengthField } from './NumberField';
 import { PitchFields, SlopeFields } from './SlopeFields';
+import { PhotoField } from './PhotoField';
 import { ProductFields } from './ProductFields';
+import { holdsPhoto, PHOTO } from '../catalog/photo';
 
 const ROOM_NAMES = [
   'Living room',
@@ -503,6 +505,7 @@ function ItemInspector({ id }: { id: string }) {
   );
   return (
     <Panel title={item.product?.name ?? type?.name ?? 'Item'} removable>
+      {holdsPhoto(type) && <PhotoField key={`photo ${id}`} item={item} />}
       {size('width', 'Width')}
       {!isDormer(item) && size('depth', 'Depth')}
       {size('height', 'Height')}
@@ -523,19 +526,21 @@ function ItemInspector({ id }: { id: string }) {
           key={item.type}
           label="Part to decorate"
           tabs={Object.fromEntries(
-            Object.entries(type.slots).map(([slot, { label, finish }]) => [
-              label,
-              <FinishPicker
-                key={slot}
-                label={label}
-                use="object"
-                value={item.finishes[slot] ?? finish}
-                set={(d, chosen) => {
-                  const finishes = { ...d.items[id]?.finishes, [slot]: chosen };
-                  return patch(d, 'items', id, { finishes });
-                }}
-              />,
-            ]),
+            Object.entries(type.slots)
+              .filter(([slot]) => slot !== PHOTO)
+              .map(([slot, { label, finish }]) => [
+                label,
+                <FinishPicker
+                  key={slot}
+                  label={label}
+                  use="object"
+                  value={item.finishes[slot] ?? finish}
+                  set={(d, chosen) => {
+                    const finishes = { ...d.items[id]?.finishes, [slot]: chosen };
+                    return patch(d, 'items', id, { finishes });
+                  }}
+                />,
+              ]),
           )}
         />
       )}

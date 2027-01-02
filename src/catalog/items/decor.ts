@@ -76,7 +76,62 @@ const ART: Record<string, Slot> = {
 const LEAF = { frame: ART.frame!, mount: ART.mount!, art3: slot('Leaf', 'paint', '#3f5d4c') };
 const hung = { mount: 'wall', passable: true } as const;
 
+/** A frame with a picture of the user, with a mount around it or not. */
+const photo = (w: number, d: number, h: number, edge: number, mount: number): Part[] => {
+  // Small frames have narrower edges.
+  const e = Math.min(edge, w * 0.12, h * 0.12);
+  const m = Math.min(mount, w * 0.15, h * 0.15);
+  const inside = (slot: string, by: number, z: number) =>
+    box(slot, [0, by, z], [w - by * 2, h - by * 2, 0.002]);
+  return [
+    box('frame', [0, 0, -0.001], [w, h, d - 0.002], { round: 0.003 }),
+    ...(m ? [inside('mount', e, d / 2 - 0.002)] : []),
+    inside('photo', e + m, d / 2 - 0.001),
+  ];
+};
+const PHOTO = slot('Picture', 'paint', '#7f9ea3');
+
 export const DECOR: ItemType[] = [
+  {
+    id: 'photo-wall',
+    name: 'Your picture, framed',
+    category: 'Decor',
+    keywords: 'photo own art gallery family print',
+    size: [0.5, 0.025, 0.4],
+    ...hung,
+    elevation: 1.4,
+    build: (w, d, h) => photo(w, d, h, 0.015, 0.05),
+    slots: {
+      frame: slot('Frame', 'steel', '#2c2f31'),
+      mount: slot('Mount', 'paint', '#f7f5f0'),
+      photo: PHOTO,
+    },
+  },
+  {
+    id: 'photo-poster',
+    name: 'Your picture, poster',
+    category: 'Decor',
+    keywords: 'photo own art print',
+    size: [0.7, 0.02, 1],
+    ...hung,
+    elevation: 1,
+    build: (w, d, h) => photo(w, d, h, 0.012, 0),
+    slots: { frame: slot('Frame', 'oak'), photo: PHOTO },
+  },
+  {
+    id: 'photo-canvas',
+    name: 'Your picture, canvas',
+    category: 'Decor',
+    keywords: 'photo own art painting print',
+    size: [1.2, 0.035, 0.8],
+    ...hung,
+    elevation: 1.2,
+    build: (w, d, h) => [
+      box('edge', [0, 0, -0.001], [w, h, d - 0.002]),
+      box('photo', [0, 0, d / 2 - 0.001], [w, h, 0.002]),
+    ],
+    slots: { edge: slot('Edge', 'paint', '#f2f0ea'), photo: PHOTO },
+  },
   {
     id: 'picture',
     name: 'Picture',
@@ -203,9 +258,9 @@ export const DECOR: ItemType[] = [
   },
   {
     id: 'photo-frame',
-    name: 'Photo frame',
+    name: 'Your picture, for a table',
     category: 'Decor',
-    keywords: 'picture standing',
+    keywords: 'photo frame standing own family',
     size: [0.18, 0.1, 0.23],
     tabletop: true,
     passable: true,

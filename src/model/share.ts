@@ -27,10 +27,19 @@ async function collect(stream: ReadableStream<Uint8Array>): Promise<Uint8Array<A
 
 /**
  * Packs a home into the part of a link after `#`, which browsers never send to
- * a server. Traced pictures are left out, as they would make it far too long.
+ * a server. Pictures of the user are left out, as they would make it far too long.
  */
 export async function toShareHash(home: Home): Promise<string> {
-  const slim: Home = { ...home, floors: home.floors.map((f) => ({ ...f, trace: undefined })) };
+  const slim: Home = {
+    ...home,
+    floors: home.floors.map((f) => ({
+      ...f,
+      trace: undefined,
+      items: Object.fromEntries(
+        Object.entries(f.items).map(([id, item]) => [id, { ...item, photo: undefined }]),
+      ),
+    })),
+  };
   // A tenth of a millimetre is plenty.
   const text = JSON.stringify(slim, (_, value: unknown) =>
     typeof value === 'number' ? Math.round(value * 1e4) / 1e4 : value,
